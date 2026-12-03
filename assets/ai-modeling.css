@@ -43,6 +43,12 @@
     color: white;
 }
 
+.ai-message mjx-container[display="true"] {
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-block: .2em;
+}
+
 .ai-composer label {
     display: block;
     font-weight: 600;

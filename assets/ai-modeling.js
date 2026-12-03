@@ -23,6 +23,7 @@ function addMessage(role, content) {
 
 clear.addEventListener('click', () => {
     history = [];
+    window.MathJax?.typesetClear?.([chat]);
     chat.replaceChildren(welcome);
     status.textContent = '';
     input.value = '';
@@ -63,8 +64,16 @@ form.addEventListener('submit', async event => {
         }
 
         history = [...messages, { role: 'assistant', content: result.reply }];
-        addMessage('assistant', result.reply);
+        const reply = addMessage('assistant', result.reply);
         status.textContent = '';
+        const mathJax = window.MathJax;
+        try {
+            await mathJax?.startup?.promise;
+            await mathJax?.typesetPromise?.([reply]);
+        } catch (error) {
+            console.warn('Could not render the reply formulas.', error);
+        }
+        chat.scrollTop = chat.scrollHeight;
     } catch {
         pending.remove();
         input.value = content;
