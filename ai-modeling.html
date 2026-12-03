@@ -1,0 +1,35 @@
+---
+layout: default
+title: AI Modeling
+permalink: /ai-modeling/
+---
+<link rel="stylesheet" href="{{ '/assets/ai-modeling.css' | relative_url }}">
+{% assign modeling_endpoint = site.ai_modeling_endpoint %}
+{% unless modeling_endpoint %}
+    {% if jekyll.environment == 'development' %}
+        {% assign modeling_endpoint = 'http://localhost:8787/api/ai-modeling' %}
+    {% else %}
+        {% assign modeling_endpoint = '/api/ai-modeling' %}
+    {% endif %}
+{% endunless %}
+<section class="ai-modeling" aria-labelledby="ai-modeling-title"
+    data-endpoint="{{ modeling_endpoint | escape }}">
+    <header>
+        <h1 id="ai-modeling-title">AI Modeling</h1>
+        <p>Describe an optimization problem to generate its decision variables, objective function, and constraints.</p>
+    </header>
+    <div class="ai-chat" role="log" aria-label="Modeling conversation" tabindex="0">
+        <p class="ai-message">What are you trying to maximize or minimize? Include any known limits, quantities, and units.</p>
+    </div>
+    <form class="ai-composer">
+        <label for="ai-problem">Problem description or follow-up</label>
+        <textarea id="ai-problem" rows="4" maxlength="4000" required
+            placeholder="A factory makes two products. Product A earns $30 and uses 2 labor hours…"></textarea>
+        <div class="ai-actions">
+            <button type="button" class="ai-clear">New conversation</button>
+            <button type="submit" class="ai-send">Send</button>
+        </div>
+        <p class="ai-status" role="status"></p>
+    </form>
+</section>
+<script type="module" src="{{ '/assets/ai-modeling.js' | relative_url }}"></script>

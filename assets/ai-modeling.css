@@ -1,0 +1,83 @@
+.ai-modeling {
+    max-width: 52rem;
+    margin: 0 auto;
+    color: var(--text-color);
+}
+
+.ai-modeling header p {
+    color: var(--text-muted);
+}
+
+.ai-chat,
+.ai-composer {
+    padding: 1rem;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+}
+
+.ai-chat {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+    min-height: 14rem;
+    max-height: 55vh;
+    overflow-y: auto;
+    margin-bottom: .75rem;
+}
+
+.ai-message {
+    align-self: flex-start;
+    max-width: 90%;
+    margin: 0;
+    padding: .65rem .85rem;
+    border-radius: 10px;
+    background: var(--bg-color);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.ai-message-user {
+    align-self: flex-end;
+    background: #1d4ed8;
+    color: white;
+}
+
+.ai-composer label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: .4rem;
+}
+
+.ai-composer textarea {
+    box-sizing: border-box;
+    width: 100%;
+    padding: .65rem;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--bg-color);
+    color: inherit;
+    font: inherit;
+    resize: vertical;
+}
+
+.ai-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: .5rem;
+    margin-top: .5rem;
+}
+
+.ai-modeling .ai-send:not(:disabled) {
+    background: #1d4ed8;
+    color: white;
+}
+
+.ai-status {
+    margin: .5rem 0 0;
+}
+
+.ai-status:empty {
+    display: none;
+}

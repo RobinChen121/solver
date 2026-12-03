@@ -1,17 +1,22 @@
 <nav class="sidebar-nav-container">
-    <ul class="sidebar-nav">
+    <ul class="sidebar-nav"> <!-- ul 是一个无序列表 -->
         <li class="nav-item">
             <a href="{{ '/' | relative_url }}" class="nav-link {% if page.url == '/' %}active{% endif %}">
                 <!-- Textbook 图标 -->
 <!--                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>-->
-                <span class="nav-text">Textbook solver</span>
+                <span class="nav-text">Manual modelling</span>
             </a>
         </li>
+<!--        <li class="nav-item">-->
+<!--            <a href="{{ '/about/' | relative_url }}" class="nav-link {% if page.url == '/about/' %}active{% endif %}">-->
+<!--                &lt;!&ndash; Industrial 图标 &ndash;&gt;-->
+<!--&lt;!&ndash;                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>&ndash;&gt;-->
+<!--                <span class="nav-text">Industrial solver</span>-->
+<!--            </a>-->
+<!--        </li>-->
         <li class="nav-item">
-            <a href="{{ '/about/' | relative_url }}" class="nav-link {% if page.url == '/about/' %}active{% endif %}">
-                <!-- Industrial 图标 -->
-<!--                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>-->
-                <span class="nav-text">Industrial solver</span>
+            <a href="{{ '/ai-modeling/' | relative_url }}" class="nav-link{% if page.url == '/ai-modeling/' %} active{% endif %}">
+                <span class="nav-text">AI Modeling</span>
             </a>
         </li>
     </ul>
