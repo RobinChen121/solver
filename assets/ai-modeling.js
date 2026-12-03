@@ -7,15 +7,39 @@ const send = form.querySelector('.ai-send');
 const clear = form.querySelector('.ai-clear');
 const status = form.querySelector('.ai-status');
 const endpoint = modeling.dataset.endpoint;
+const markdown = window.markdownit?.({ html: false });
+const mathExpression = /\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\]|\$\$[\s\S]+?\$\$|\$(?![\s$])(?:\\.|[^\\$\n])+?\$(?![\d$])/y;
 let history = [];
 
+if (markdown) {
+    // Keep math delimiters and TeX operators intact during Markdown parsing.
+    markdown.inline.ruler.before('escape', 'chat_math', (state, silent) => {
+        mathExpression.lastIndex = state.pos;
+        const match = mathExpression.exec(state.src);
+        if (!match || mathExpression.lastIndex > state.posMax) return false;
+
+        if (!silent) state.push('chat_math', '', 0).content = match[0];
+        state.pos = mathExpression.lastIndex;
+        return true;
+    });
+    markdown.renderer.rules.chat_math = (tokens, index) =>
+        '<span>' + markdown.utils.escapeHtml(tokens[index].content) + '</span>';
+}
+
 function addMessage(role, content) {
-    const message = document.createElement('p');
+    const message = document.createElement('div');
     message.className = 'ai-message';
     if (role === 'user') message.classList.add('ai-message-user');
     const label = document.createElement('strong');
     label.textContent = role === 'user' ? 'You' : 'AI Modeling';
-    message.append(label, document.createTextNode('\n' + content));
+    const body = document.createElement('div');
+    if (role === 'assistant' && markdown) {
+        body.className = 'ai-message-markdown';
+        body.innerHTML = markdown.render(content);
+    } else {
+        body.textContent = content;
+    }
+    message.append(label, body);
     chat.append(message);
     chat.scrollTop = chat.scrollHeight;
     return message;

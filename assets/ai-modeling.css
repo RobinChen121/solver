@@ -43,6 +43,24 @@
     color: white;
 }
 
+.ai-message-markdown {
+    white-space: normal;
+    overflow-x: auto;
+}
+
+.ai-message-markdown > :first-child {
+    margin-top: .35em;
+}
+
+.ai-message-markdown > :last-child {
+    margin-bottom: 0;
+}
+
+.ai-message-markdown pre {
+    overflow-x: auto;
+    white-space: pre;
+}
+
 .ai-message mjx-container[display="true"] {
     overflow-x: auto;
     overflow-y: hidden;
