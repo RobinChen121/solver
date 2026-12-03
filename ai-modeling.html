@@ -3,20 +3,18 @@ layout: default
 title: AI Modeling
 permalink: /ai-modeling/
 ---
-<link rel="stylesheet" href="{{ '/assets/ai-modeling.css' | relative_url }}">
+<!-- rel="stylesheet" 表示 引入 CSS 样式文件 -->
+<!-- relative_url 是 Jekyll 的一个过滤器，用于生成相对于站点根目录的 URL -->
+<link rel="stylesheet" href="{{ '/assets/ai-modeling.css' | relative_url }}"> <!-- Include the AI modeling CSS file -->
 {% assign modeling_endpoint = site.ai_modeling_endpoint %}
-{% unless modeling_endpoint %}
-    {% if jekyll.environment == 'development' %}
-        {% assign modeling_endpoint = 'http://localhost:8787/api/ai-modeling' %}
-    {% else %}
-        {% assign modeling_endpoint = '/api/ai-modeling' %}
-    {% endif %}
-{% endunless %}
+{% if jekyll.environment == 'development' %}
+    {% assign modeling_endpoint = 'http://localhost:8787/api/ai-modeling' %}
+{% endif %}
 <section class="ai-modeling" aria-labelledby="ai-modeling-title"
     data-endpoint="{{ modeling_endpoint | escape }}">
     <header>
         <h1 id="ai-modeling-title">AI Modeling</h1>
-        <p>Describe an optimization problem to generate its decision variables, objective function, and constraints.</p>
+        <p>Describe an optimization problem.</p>
     </header>
     <div class="ai-chat" role="log" aria-label="Modeling conversation" tabindex="0">
         <p class="ai-message">What are you trying to maximize or minimize? Include any known limits, quantities, and units.</p>

@@ -1,0 +1,7 @@
+name = "onlinesolver-ai-modeling"
+main = "ai-modeling.mjs"
+compatibility_date = "2025-04-01"
+workers_dev = true
+
+[vars]
+MODELING_ORIGIN = "https://chen1024.com"

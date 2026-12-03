@@ -6,6 +6,7 @@ const input = form.querySelector('textarea');
 const send = form.querySelector('.ai-send');
 const clear = form.querySelector('.ai-clear');
 const status = form.querySelector('.ai-status');
+const endpoint = modeling.dataset.endpoint;
 let history = [];
 
 function addMessage(role, content) {
@@ -32,6 +33,10 @@ form.addEventListener('submit', async event => {
     event.preventDefault();
     const content = input.value.trim();
     if (send.disabled || !content) return;
+    if (!endpoint) {
+        status.textContent = 'The AI modeling endpoint has not been configured.';
+        return;
+    }
 
     const messages = [...history.slice(-8), { role: 'user', content }];
     const pending = addMessage('user', content);
@@ -43,7 +48,7 @@ form.addEventListener('submit', async event => {
 
     const unavailable = 'The modeling service is unavailable. Please try again later.';
     try {
-        const response = await fetch(modeling.dataset.endpoint, {
+        const response = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ messages }),

@@ -67,3 +67,7 @@ kramdown:
 
 exclude:
   - server/
+
+# Cloudflare is the server used to host the AI model, and the endpoint is set here.
+# Set to the deployed Cloudflare Worker URL, including /api/ai-modeling.
+ai_modeling_endpoint: "https://onlinesolver-ai-modeling.okchen321.workers.dev/api/ai-modeling"

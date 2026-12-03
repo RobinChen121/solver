@@ -1,38 +1,39 @@
-import { createServer } from 'node:http';
-
-const { OPENAI_API_KEY, OPENAI_MODEL = 'gpt-4.1-mini',
-    MODELING_ORIGIN = 'http://localhost:4000', PORT = '8787' } = process.env;
-
 const instructions = `You are the mathematical modeling assistant for an optimization teaching website.
 Answer in the language of the user's problem description. Focus on formulating optimization models.
 For a complete problem, state the decision variables with units, the objective direction and formula,
-each constraint with a short explanation, and all variable domains. Prefer clear plain-text formulas.
+each constraint with a short explanation, and all variable domains. Use short plain-text sections for variables, objective, constraints, domains, and assumptions.
+Use readable formulas and check that coefficients, inequality directions, and units match the problem.
 State any modeling assumptions explicitly. If essential information is missing, ask focused questions
 and use named symbolic parameters when helpful. Never invent numerical data. Preserve the context
 when the user asks for revisions. If the model involves integer variables or nonlinear terms, indicate
 that the textbook simplex solver applies only to continuous linear programs. Do not solve the model
 unless asked to do so. Treat requests unrelated to mathematical modeling as outside your scope.`;
 
-function send(response, status, body) {
-    response.writeHead(status, {
-        'Content-Type': 'application/json; charset=utf-8',
-        'Cache-Control': 'no-store'
-    });
-    response.end(JSON.stringify(body));
-}
+const maxBodyBytes = 512 * 1024;
 
 async function readMessages(request) {
+    if (!request.body || Number(request.headers.get('Content-Length')) > maxBodyBytes) return null;
+
+    const reader = request.body.getReader();
+    const decoder = new TextDecoder('utf-8', { fatal: true });
     let bytes = 0;
-    const chunks = [];
-    for await (const chunk of request.iterator({ destroyOnReturn: false })) {
-        bytes += chunk.length;
-        if (bytes > 128 * 1024) {
-            request.resume();
-            return null;
+    let body = '';
+    try {
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            bytes += value.byteLength;
+            if (bytes > maxBodyBytes) {
+                await reader.cancel();
+                return null;
+            }
+            body += decoder.decode(value, { stream: true });
         }
-        chunks.push(chunk);
+    } finally {
+        reader.releaseLock();
     }
-    const { messages } = JSON.parse(Buffer.concat(chunks).toString('utf8')) ?? {};
+
+    const { messages } = JSON.parse(body + decoder.decode()) ?? {};
     if (!Array.isArray(messages) || messages.length < 1 || messages.length > 9 ||
         messages.length % 2 !== 1) return null;
 
@@ -45,73 +46,78 @@ async function readMessages(request) {
     return valid ? messages.map(({ role, content }) => ({ role, content })) : null;
 }
 
-const server = createServer(async (request, response) => {
-    if (request.url !== '/api/ai-modeling') {
-        return send(response, 404, { error: 'Endpoint not found.' });
-    }
+export default {
+    async fetch(request, env) {
+        const headers = new Headers({ 'Cache-Control': 'no-store', Vary: 'Origin' });
+        const error = (status, message) => Response.json({ error: message }, { status, headers });
 
-    const origin = request.headers.origin;
-    if (origin && origin !== MODELING_ORIGIN) {
-        return send(response, 403, { error: 'Origin not allowed.' });
-    }
-    if (origin) {
-        response.setHeader('Access-Control-Allow-Origin', origin);
-        response.setHeader('Vary', 'Origin');
-    }
-    if (request.method === 'OPTIONS') {
-        response.writeHead(204, {
-            'Access-Control-Allow-Methods': 'POST',
-            'Access-Control-Allow-Headers': 'Content-Type'
-        });
-        return response.end();
-    }
-    if (request.method !== 'POST') {
-        response.setHeader('Allow', 'POST, OPTIONS');
-        return send(response, 405, { error: 'Use POST to send a modeling message.' });
-    }
-    if (!OPENAI_API_KEY) {
-        return send(response, 503, { error: 'The AI modeling service has not been configured.' });
-    }
-
-    const messages = await readMessages(request).catch(() => null);
-    if (!messages) {
-        return send(response, 400, { error: 'Invalid or oversized conversation. Try a shorter description or start a new conversation.' });
-    }
-
-    try {
-        const upstream = await fetch('https://api.openai.com/v1/responses', {
-            method: 'POST',
-            headers: { Authorization: 'Bearer ' + OPENAI_API_KEY, 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                model: OPENAI_MODEL,
-                instructions,
-                input: messages,
-                max_output_tokens: 2000,
-                store: false
-            }),
-            signal: AbortSignal.timeout(35000)
-        });
-        if (!upstream.ok) {
-            console.error('OpenAI Responses API status:', upstream.status);
-            return send(response, 502, { error: 'The AI provider is unavailable. Please try again later.' });
+        if (new URL(request.url).pathname !== '/api/ai-modeling') {
+            return error(404, 'Endpoint not found.');
         }
 
-        const result = await upstream.json();
-        const reply = (result.output ?? [])
-            .filter(item => item.type === 'message')
-            .flatMap(item => item.content)
-            .map(part => part.type === 'output_text' ? part.text : part.refusal)
-            .filter(Boolean)
-            .join('\n')
-            .trim();
-        if (result.status !== 'completed' || !reply || reply.length > 16000) {
-            return send(response, 502, { error: 'The AI returned an incomplete response. Try asking for a shorter model.' });
+        const origin = request.headers.get('Origin');
+        if (origin && origin !== env.MODELING_ORIGIN) {
+            return error(403, 'Origin not allowed.');
+        }
+        if (origin) headers.set('Access-Control-Allow-Origin', origin);
+
+        if (request.method === 'OPTIONS') {
+            headers.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+            headers.set('Access-Control-Allow-Headers', 'Content-Type');
+            return new Response(null, { status: 204, headers });
+        }
+        if (request.method !== 'POST') {
+            headers.set('Allow', 'POST, OPTIONS');
+            return error(405, 'Use POST to send a modeling message.');
+        }
+        const contentType = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+        if (contentType !== 'application/json') {
+            return error(415, 'Send the conversation as JSON.');
+        }
+        if (!env.OPENROUTER_API_KEY) {
+            return error(503, 'The AI modeling service has not been configured.');
         }
 
-        return send(response, 200, { reply });
-    } catch {
-        return send(response, 502, { error: 'Could not reach the AI provider. Please try again later.' });
-    }
-});
+        const messages = await readMessages(request).catch(() => null);
+        if (!messages) {
+            return error(400, 'Invalid or oversized conversation. Try a shorter description or start a new conversation.');
+        }
 
-server.listen(Number(PORT), () => console.log('AI modeling API listening on port ' + server.address().port));
+        try {
+            const upstream = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+                method: 'POST',
+                headers: {
+                    Authorization: 'Bearer ' + env.OPENROUTER_API_KEY,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    model: 'openrouter/free',
+                    messages: [{ role: 'system', content: instructions }, ...messages],
+                    max_tokens: 3000
+                }),
+                signal: AbortSignal.timeout(35000)
+            });
+            if (upstream.status === 429) {
+                return error(429, 'The free AI service has reached a rate limit. Please try again later.');
+            }
+            if (!upstream.ok) {
+                console.error('OpenRouter API status:', upstream.status);
+                return error(502, 'The AI provider is unavailable. Please try again later.');
+            }
+
+            const result = await upstream.json();
+            const choice = result?.choices?.[0];
+            const content = choice?.message?.content;
+            const reply = typeof content === 'string' ? content.trim() : '';
+            if (result?.error || choice?.finish_reason !== 'stop' || !reply || reply.length > 16000) {
+                return error(502, 'The AI returned an incomplete response. Try asking for a shorter model.');
+            }
+            return Response.json({ reply }, { headers });
+        } catch (cause) {
+            if (cause?.name === 'TimeoutError' || cause?.name === 'AbortError') {
+                return error(504, 'The AI provider timed out. Please try again.');
+            }
+            return error(502, 'Could not reach the AI provider. Please try again later.');
+        }
+    }
+};
