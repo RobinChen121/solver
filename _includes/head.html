@@ -1,5 +1,5 @@
 <head>
-  <meta charset="utf-8" />
+  <meta charset="utf-8" /> <!-- meta 是元数据标签，用于定义网页的元信息，如字符编码、作者、描述等。-->
   <meta http-equiv="X-UA-Compatible" content="IE=edge" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   {%- seo -%}
@@ -8,12 +8,13 @@
   {%- feed_meta -%} {%- if jekyll.environment == 'production' and
   site.google_analytics -%} {%- include google-analytics.html -%} {%- endif -%}
 
-  <!-- /favicon.ico-->
-  <link rel="icon" href="data:," />
+  <!-- data:, 表示一个内容为空的 Data URL，不需要向服务器请求任何外部文件 -->
+  <link rel="icon" href="data:," /> <!--将网页的 favicon（网站图标）设置为空，从而避免浏览器自动请求 /favicon.ico 文件-->
+  {% if site.icon %}
 
   <!-- Font Awesome 6 CDN，引入一些图标 -->
   <link
-    rel="stylesheet"
+    rel="stylesheet" <!-- rel="stylesheet" 表示 引入 CSS 样式文件 -->
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
   />
 
