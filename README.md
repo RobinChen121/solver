@@ -25,6 +25,8 @@ For complete numeric linear or mixed-integer linear models, the page can convert
 
 For compatible continuous LPs, **Solve with Zhen's Simplex1** runs the same bundled `simplex.wasm` as the standalone solver page. **Solve by Zhen's Simplex2** passes the LP text directly to the bundled `simplex_industry.js` and `simplex_industry.wasm`. Models with integer or binary variables can use HiGHS.
 
+For supported LPs with exactly two variables, **Draw 2D Graph** opens the Desmos plot directly below the reply. It shows the constraint boundaries, feasible region, and a movable objective line. For integer or binary models, the graph shows the continuous relaxation.
+
 To add another solver, register an adapter in `assets/ai-solvers.js` with a name, an input format, and a `solve(model)` function. The current input is `{ format: 'cplex-lp', data: lpText }`. An optional `prepare(model)` function can translate the input or return `null` to hide the solver for unsupported models. Return `{ status, objective, variables }`, where `variables` is an array of name-value pairs. Omit objective and variable values when no valid solution is available.
 
 ### Local development

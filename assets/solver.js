@@ -1269,140 +1269,21 @@ function reset() {
     MathJax.typeset();
 }
 
-function drawPicture() {
-    const currentTheme =
-        document.documentElement.getAttribute("data-theme");
-    if (calculator) {
-        calculator.updateSettings({
-            invertedColors: currentTheme === "dark"
-        });
-    }
-
+async function drawPicture() {
     if (var_num > 2) {
         document.getElementById("myAlert").style.display = "flex";
         return 0;
     }
+
+    const { drawLpGraph } = await import("./lp-graph.js");
     MathJax.typeset();
     elt.style.display = "block";
-    // /**@type {HTMLInputElement} */
-    // let element = document.getElementById("picture_border_line");
-    // element.style.display = "block";
-
-    // generateFullModel();
-    // Remove all expressions
-    let arrs = calculator.getExpressions();
-    for (let arr of arrs) {
-        let id_str = arr.id;
-        calculator.removeExpression({id: id_str});
-    }
-
-
-    // 添加约束边界线
-    for (let i = 0; i < constraint_num; i++) {
-        let latex_str_left = "";
-        let var_str = "x";
-        for (let j = 0; j < var_num; j++) {
-            if (j === 1) {
-                var_str = "y";
-            }
-            latex_str_left += String(con_lhs[i][j]) + var_str;
-            if (j === 0 && con_lhs[i][j + 1] >= 0) {
-                latex_str_left += "+";
-            }
-        }
-
-        let latex_str_right = String(con_rhs[i]);
-        let latex_line = latex_str_left + "=" + latex_str_right;
-        calculator.setExpression({latex: latex_line}); // 约束条件的等式
-        let latex_str_sense = con_sense[i] === 0 ? "\\leq" : con_sense[i] === 1 ? "\\geq" : "=";
-
-        let latex_ueq = latex_str_left + latex_str_sense + latex_str_right;
-        // id_str = 'area' + String(i + 1);
-        calculator.setExpression({latex: latex_ueq, hidden: true});
-    }
-
-    // 可行域：约束条件
-    let latex_feasible = "\\max("; // 默认里面都是小于等于0的不等式
-    for (let i = 0; i < constraint_num; i++) {
-        switch (con_sense[i]) {
-            case 0:
-                latex_feasible += String(con_lhs[i][0]) + "x";
-                if (con_lhs[i][1] >= 0) {
-                    latex_feasible += "+";
-                }
-                latex_feasible += String(con_lhs[i][1]) + "y";
-                if (-con_rhs[i] >= 0) {
-                    latex_feasible += "+";
-                }
-                latex_feasible += String(-con_rhs[i]) + ",";
-                break;
-            case 1:
-                latex_feasible += String(-con_lhs[i][0]) + "x";
-                if (-con_lhs[i][1] >= 0) {
-                    latex_feasible += "+";
-                }
-                latex_feasible += String(-con_lhs[i][1]) + "y";
-                if (con_rhs[i] >= 0) {
-                    latex_feasible += "+";
-                }
-                latex_feasible += String(con_rhs[i]) + ",";
-                break;
-            default: // 相等时两个不等式
-                latex_feasible += String(con_lhs[i][0]) + "x";
-                if (con_lhs[i][1] >= 0) {
-                    latex_feasible += "+";
-                }
-                latex_feasible += String(con_lhs[i][1]) + "y";
-                if (-con_rhs[i] >= 0) {
-                    latex_feasible += "+";
-                }
-                latex_feasible += String(-con_rhs[i]) + ",";
-
-                latex_feasible += String(-con_lhs[i][0]) + "x";
-                if (-con_lhs[i][1] >= 0) {
-                    latex_feasible += "+";
-                }
-                latex_feasible += String(-con_lhs[i][1]) + "y";
-                if (con_rhs[i] >= 0) {
-                    latex_feasible += "+";
-                }
-                latex_feasible += String(con_rhs[i]) + ",";
-        }
-    }
-
-    // 可行域：自变量
-    for (let i = 0; i < var_num; i++) {
-        let var_str = i === 0 ? "x" : "y";
-        if (var_sign[i] === 0) {
-            let latex_var_sense = var_str + "\\geq 0";
-            calculator.setExpression({latex: latex_var_sense, hidden: true});
-            latex_feasible += "-" + var_str;
-            if (i === 0) {
-                latex_feasible += ",";
-            }
-        }
-    }
-    latex_feasible += ") \\leq 0";
-    // **填充可行域（仅交集部分）**
-    calculator.setExpression({
-        id: "feasible_region",
-        latex: latex_feasible,
-    });
-
-    // **目标函数等值线**
-    let latex_sign = obj_coe[1] >= 0 ? "+" : "";
-    let latex_obj =
-        String(obj_coe[0]) + "x" + latex_sign + String(obj_coe[1]) + "y=c";
-
-    calculator.setExpression({
-        id: "objective",
-        latex: latex_obj,
-        lineStyle: Desmos.Styles.DASHED,
-    });
-    // 设置变量 c 的初始值为 0（生成 slider）
-    calculator.setExpression({
-        id: "slider-c",
-        latex: "c = 0",
+    drawLpGraph(calculator, {
+        matrix: con_lhs.slice(0, constraint_num),
+        rhs: con_rhs.slice(0, constraint_num),
+        senses: con_sense.slice(0, constraint_num),
+        signs: var_sign.slice(0, var_num),
+        objective: obj_coe.slice(0, var_num)
     });
 }
 

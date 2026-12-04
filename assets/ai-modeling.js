@@ -1,5 +1,7 @@
 import { solvers } from './ai-solvers.js';
 import { fullModelToLp } from './full-model-lp.js';
+import { parseSimplexLp } from './simplex-lp.js';
+import { drawLpGraph } from './lp-graph.js';
 
 const modeling = document.querySelector('.ai-modeling');
 const chat = modeling.querySelector('.ai-chat');
@@ -14,6 +16,7 @@ const markdown = window.markdownit?.({ html: false });
 const mathExpression = /\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\]|\$\$[\s\S]+?\$\$/y;
 let history = [];
 let pendingTypeset = Promise.resolve();
+const chatGraphs = new Set();
 
 function typesetMath(element) {
     pendingTypeset = pendingTypeset.then(async () => {
@@ -107,6 +110,56 @@ function showSolution(values, result) {
     values.append(list);
 }
 
+function addGraphButton(actions, message, model) {
+    const graphModel = parseSimplexLp(model.data, { allowDiscrete: true });
+    if (graphModel?.variables.length !== 2) return;
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Draw 2D Graph';
+    button.setAttribute('aria-expanded', 'false');
+    const panel = document.createElement('div');
+    panel.hidden = true;
+    const explanation = document.createElement('p');
+    const description = graphModel.discrete
+        ? 'Continuous relaxation. The shaded region includes points that do not satisfy integer restrictions.'
+        : 'The shaded region is feasible. Move slider c to change the dashed objective line.';
+    explanation.textContent = description;
+    const graph = document.createElement('div');
+    graph.className = 'ai-lp-graph';
+    graph.setAttribute('aria-label', 'Graph of the linear model');
+    panel.append(explanation, graph);
+
+    let calculator;
+    button.addEventListener('click', () => {
+        if (calculator) {
+            panel.hidden = !panel.hidden;
+            button.setAttribute('aria-expanded', String(!panel.hidden));
+            return;
+        }
+        panel.hidden = false;
+        button.setAttribute('aria-expanded', 'true');
+        if (!window.Desmos?.GraphingCalculator) {
+            explanation.textContent = 'Could not load Desmos. Check your connection and try again.';
+            return;
+        }
+        message.classList.add('ai-message-with-graph');
+        try {
+            calculator = window.Desmos.GraphingCalculator(graph, { expressionsCollapsed: true });
+            drawLpGraph(calculator, graphModel, { fit: true });
+            explanation.textContent = description;
+            chatGraphs.add(calculator);
+        } catch (error) {
+            calculator?.destroy();
+            calculator = undefined;
+            explanation.textContent = 'Could not draw the model. Try again.';
+            console.warn(error);
+        }
+    });
+    actions.append(button);
+    return panel;
+}
+
 function addSolverActions(message, model) {
     const availableSolvers = typeof model?.data === 'string' && model.data.trim()
         ? solvers.filter(solver => solver.format === model.format)
@@ -153,12 +206,18 @@ function addSolverActions(message, model) {
     const note = document.createElement('p');
     note.className = 'ai-solver-note';
     note.textContent = 'HiGHS is an open-source solver. Simplex1 implements the standard textbook simplex method. Simplex2 is an entry-level industrial solver.';
-    actions.append(...buttons, note, summary, values);
+    actions.append(...buttons);
+    const graphPanel = addGraphButton(actions, message, model);
+    actions.append(note);
+    if (graphPanel) actions.append(graphPanel);
+    actions.append(summary, values);
     message.append(actions);
 }
 
 clear.addEventListener('click', () => {
     history = [];
+    for (const calculator of chatGraphs) calculator.destroy();
+    chatGraphs.clear();
     window.MathJax?.typesetClear?.([chat]);
     chat.replaceChildren(welcome);
     status.textContent = '';

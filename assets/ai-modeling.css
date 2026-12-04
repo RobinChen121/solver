@@ -122,6 +122,16 @@
     font-size: .875rem;
 }
 
+.ai-message.ai-message-with-graph {
+    align-self: stretch;
+    max-width: 100%;
+}
+
+.ai-lp-graph {
+    height: clamp(20rem, 55vh, 32rem);
+    margin-top: .5rem;
+}
+
 .ai-solver-actions button + button {
     margin-inline-start: .5rem;
 }

@@ -1,4 +1,5 @@
 const identifier = '[A-Za-z_][A-Za-z0-9_.]*';
+const identifierPattern = new RegExp('^' + identifier + '$');
 const number = '(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?';
 const term = new RegExp('\\s*([+-]?)\\s*(?:(' + number + ')(?:\\s*(' + identifier + '))?|(' + identifier + '))', 'y');
 const relation = new RegExp('^(.*?)\\s*(<=|>=|=|<|>)\\s*([+-]?\\s*' + number + ')$');
@@ -62,7 +63,7 @@ function readBound(line) {
     return senseCode[left[2]] === 0 ? [left[3], value, undefined] : [left[3], undefined, value];
 }
 
-function parse(lp) {
+function parse(lp, allowDiscrete) {
     const lines = lp.replace(/\\[^\r\n]*/g, '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
     const direction = lines.shift()?.match(/^(max(?:imize|imum)?|min(?:imize|imum)?)(?:\s+(.*))?$/i);
     if (!direction || !/^end$/i.test(lines.pop())) unsupported();
@@ -74,16 +75,33 @@ function parse(lp) {
     const names = new Set(objective.coefficients.keys());
     const rows = [];
     const bounds = new Map();
-    let inBounds = false;
+    const binary = new Set();
+    let discrete = false;
+    let section = 'constraints';
     let pending = '';
     for (const line of lines) {
-        if (/^(?:binary|binaries|bin|generals?|gen|integers?|int|semi(?:-?continuous)?|sos)(?:$|\s)/i.test(line)) unsupported();
+        if (/^(?:semi(?:-?continuous)?|sos)(?:$|\s)/i.test(line)) unsupported();
+        const integerSection = /^(bin(?:ary|aries)?|gen(?:erals?)?|int(?:egers?)?)(?:\s+(.*))?$/i.exec(line);
+        if (integerSection) {
+            if (!allowDiscrete || pending) unsupported();
+            section = /^bin/i.test(integerSection[1]) ? 'binary' : 'integer';
+            discrete = true;
+        }
         if (/^bounds?$/i.test(line)) {
-            if (pending || inBounds) unsupported();
-            inBounds = true;
+            if (pending || section !== 'constraints') unsupported();
+            section = 'bounds';
             continue;
         }
-        if (inBounds) {
+        if (section === 'binary' || section === 'integer') {
+            const declarations = (integerSection ? integerSection[2] ?? '' : line).split(/\s+/).filter(Boolean);
+            for (const name of declarations) {
+                if (!identifierPattern.test(name)) unsupported();
+                names.add(name);
+                if (section === 'binary') binary.add(name);
+            }
+            continue;
+        }
+        if (section === 'bounds') {
             const [name, lower, upper] = readBound(line);
             const previous = bounds.get(name) ?? [];
             if ((lower !== undefined && previous[0] !== undefined) ||
@@ -108,6 +126,10 @@ function parse(lp) {
     const signs = variables.map(name => {
         let [lower, upper = Infinity] = bounds.get(name) ?? [];
         lower ??= upper < 0 ? -Infinity : 0;
+        if (binary.has(name)) {
+            lower = Math.max(lower, 0);
+            upper = Math.min(upper, 1);
+        }
         if (lower === Infinity || upper === -Infinity) unsupported();
         if (lower > upper) rows.push([new Map(), 0, -1]);
         if (lower === 0 && upper === Infinity) return 0;
@@ -123,7 +145,7 @@ function parse(lp) {
     const infeasible = rows.some(([terms, sense, rhs]) =>
         [...terms.values()].every(value => value === 0) && (sense === 0 ? rhs < 0 : sense === 1 ? rhs > 0 : rhs !== 0));
     return {
-        variables, signs, infeasible,
+        variables, signs, infeasible, discrete,
         direction: /^max/i.test(direction[1]) ? 1 : 0,
         objective: variables.map(name => objective.coefficients.get(name) ?? 0),
         offset: objective.constant,
@@ -133,9 +155,9 @@ function parse(lp) {
     };
 }
 
-export function parseSimplexLp(lp) {
+export function parseSimplexLp(lp, { allowDiscrete = false } = {}) {
     try {
-        return parse(lp);
+        return parse(lp, allowDiscrete);
     } catch (error) {
         if (error instanceof SyntaxError) return null;
         throw error;
