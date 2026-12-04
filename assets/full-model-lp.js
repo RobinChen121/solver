@@ -46,6 +46,8 @@ function writeExpression(terms, constant, zeroVariable) {
 
 function normalizeRow(row) {
     return row
+        // Ignore a separate trailing constraint label, while keeping the equation itself.
+        .replace(/(?:&|\\q?quad\b)\s*\\text\s*\{\s*(?:[\p{Script=Han}]{1,16}约束|[A-Za-z ]{1,32} constraints?)\s*\}\s*[.,;]?\s*$/iu, '')
         .replaceAll('&', '')
         .replace(/\\(?:quad|qquad|displaystyle|textstyle)(?![A-Za-z])|\\[,;!: ]|~/g, ' ')
         .replace(/\\(?:notag|nonumber)(?![A-Za-z])/g, '')

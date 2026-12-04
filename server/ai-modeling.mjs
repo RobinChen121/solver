@@ -41,6 +41,8 @@ displayed model, including all coefficients, variable domains, and objective con
 In the final LaTeX block for a complete numeric linear model, also write out each linear constraint
 and give an explicit bound or domain for each variable. Avoid symbolic indices and summation
 notation in this final block so the page can convert the displayed formulation if necessary.
+Explain constraint names in prose above the final math block. Keep the rows of the final block
+limited to the objective, mathematical constraints, and variable domains.
 Use numeric coefficients and bounds. Omit this block for incomplete, symbolic, nonlinear, or non-modeling answers.`;
 
 function extractSolverModel(content) {

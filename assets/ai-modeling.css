@@ -20,7 +20,7 @@
     display: flex;
     flex-direction: column;
     gap: .75rem;
-    min-height: 3rem; // 设置最小高度为 3rem, rem 是相对于根元素字体大小的单位，1rem 通常等于 16px
+    min-height: 3rem;
     max-height: 55vh;
     overflow-y: auto;
     margin-bottom: .75rem;
@@ -65,6 +65,27 @@
     overflow-x: auto;
     overflow-y: hidden;
     padding-block: .2em;
+}
+
+.ai-display-math {
+    max-width: 100%;
+    overflow-x: auto;
+    white-space: pre-wrap;
+}
+
+@media (max-width: 768px) {
+    .ai-chat {
+        padding: .55rem;
+    }
+
+    .ai-message {
+        box-sizing: border-box;
+        max-width: 100%;
+    }
+
+    .ai-message .ai-message-markdown mjx-container[display="true"] {
+        text-align: left;
+    }
 }
 
 .ai-composer label {
@@ -128,8 +149,32 @@
 }
 
 .ai-lp-graph {
-    height: clamp(20rem, 55vh, 32rem);
+    height: 550px;
+    isolation: isolate;
+}
+
+.ai-graph-frame {
+    position: relative;
     margin-top: .5rem;
+}
+
+.ai-graph-axis-labels {
+    position: absolute;
+    z-index: 1;
+    inset-block-start: .5rem;
+    inset-inline: 3rem;
+    width: fit-content;
+    max-width: calc(100% - 6rem);
+    margin-inline: auto;
+    padding: .25rem .5rem;
+    border-radius: .35rem;
+    background: var(--card-bg);
+    font-size: .875rem;
+    pointer-events: none;
+}
+
+.ai-chat:has(:not([hidden]) > .ai-graph-frame:not([hidden])) {
+    max-height: 800px;
 }
 
 .ai-solver-actions button + button {

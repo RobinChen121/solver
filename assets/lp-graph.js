@@ -26,12 +26,12 @@ function mathBounds(matrix, rhs) {
 }
 
 // Used by both the manual solver and the AI chat.
-export function drawLpGraph(calculator, model, { fit = false } = {}) {
-    const { matrix, senses, rhs, signs, objective, offset = 0, variables = ['x', 'y'] } = model;
+export function drawLpGraph(calculator, model, { fit = false, axisLabels = model.variables ?? ['x', 'y'] } = {}) {
+    const { matrix, senses, rhs, signs, objective, offset = 0 } = model;
     calculator.updateSettings({
         invertedColors: document.documentElement.getAttribute('data-theme') === 'dark',
-        xAxisLabel: variables[0],
-        yAxisLabel: variables[1]
+        xAxisLabel: axisLabels[0],
+        yAxisLabel: axisLabels[1]
     });
     for (const { id } of calculator.getExpressions()) calculator.removeExpression({ id });
 

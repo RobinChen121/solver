@@ -38,6 +38,34 @@ function normalizeDisplayMath(expression) {
 }
 
 if (markdown) {
+    // Preserve a complete display when Markdown would split it at blank lines.
+    markdown.block.ruler.before('paragraph', 'chat_math_block', (state, start, end, silent) => {
+        if (state.sCount[start] - state.blkIndent >= 4) return false;
+        const lineText = line => state.src.slice(state.bMarks[line] + state.tShift[line], state.eMarks[line]);
+        const first = lineText(start);
+        const delimiter = first.startsWith('\\[') ? '\\]' : first.startsWith('$$') ? '$$' : '';
+        if (!delimiter) return false;
+
+        const lines = [first];
+        for (let line = start; line < end; line++) {
+            if (line > start) {
+                const text = lineText(line);
+                if (text.trim() && state.sCount[line] < state.blkIndent) return false;
+                lines.push(text);
+            }
+            const tail = line === start ? first.slice(2) : lines.at(-1);
+            if (!tail.trimEnd().endsWith(delimiter)) continue;
+            if (silent) return true;
+            state.line = line + 1;
+            state.push('chat_math_block', '', 0).content = normalizeDisplayMath(lines.join('\n').trimEnd());
+            return true;
+        }
+        return false;
+    }, { alt: ['paragraph'] });
+    markdown.renderer.rules.chat_math_block = (tokens, index) =>
+        '<div class="ai-display-math" tabindex="0" aria-label="Mathematical formula">' +
+        markdown.utils.escapeHtml(tokens[index].content) + '</div>';
+
     // Keep math delimiters and TeX operators intact during Markdown parsing.
     markdown.inline.ruler.before('escape', 'chat_math', (state, silent) => {
         mathExpression.lastIndex = state.pos;
@@ -123,12 +151,19 @@ function addGraphButton(actions, message, model) {
     const explanation = document.createElement('p');
     const description = graphModel.discrete
         ? 'Continuous relaxation. The shaded region includes points that do not satisfy integer restrictions.'
-        : 'The shaded region is feasible. Move slider c to change the dashed objective line.';
+        : 'The shaded area is the feasible region. Move slider \\(c\\) to change the dashed objective line.';
     explanation.textContent = description;
+    const frame = document.createElement('div');
+    frame.className = 'ai-graph-frame';
+    frame.hidden = true;
+    const legend = document.createElement('div');
+    legend.className = 'ai-graph-axis-labels';
+    legend.hidden = true;
     const graph = document.createElement('div');
     graph.className = 'ai-lp-graph';
     graph.setAttribute('aria-label', 'Graph of the linear model');
-    panel.append(explanation, graph);
+    frame.append(graph, legend);
+    panel.append(explanation, frame);
 
     let calculator;
     button.addEventListener('click', () => {
@@ -144,14 +179,22 @@ function addGraphButton(actions, message, model) {
             return;
         }
         message.classList.add('ai-message-with-graph');
+        frame.hidden = false;
         try {
             calculator = window.Desmos.GraphingCalculator(graph, { expressionsCollapsed: true });
-            drawLpGraph(calculator, graphModel, { fit: true });
+            drawLpGraph(calculator, graphModel, { fit: true, axisLabels: ['', ''] });
             explanation.textContent = description;
+            typesetMath(explanation);
+            // legend.textContent = '\\(x\\)-axis · \\(y\\)-axis';
+            // typesetMath(legend).then(() => {
+            //     const labels = legend.querySelectorAll('mjx-container');
+            //     legend.hidden = labels.length !== 2 || Boolean(legend.querySelector('mjx-merror'));
+            // });
             chatGraphs.add(calculator);
         } catch (error) {
             calculator?.destroy();
             calculator = undefined;
+            frame.hidden = true;
             explanation.textContent = 'Could not draw the model. Try again.';
             console.warn(error);
         }
@@ -199,6 +242,11 @@ function addSolverActions(message, model) {
                 summary.textContent = error.message;
             } finally {
                 buttons.forEach(control => { control.disabled = false; });
+                if (message.isConnected) {
+                    const resultEnd = values.lastElementChild ? values : summary;
+                    const viewportBottom = chat.getBoundingClientRect().top + chat.clientTop + chat.clientHeight;
+                    chat.scrollTop += resultEnd.getBoundingClientRect().bottom - viewportBottom + 12;
+                }
             }
         });
         return button;
@@ -208,9 +256,8 @@ function addSolverActions(message, model) {
     note.textContent = 'HiGHS is an open-source solver. Simplex1 implements the standard textbook simplex method. Simplex2 is an entry-level industrial solver.';
     actions.append(...buttons);
     const graphPanel = addGraphButton(actions, message, model);
-    actions.append(note);
+    actions.append(note, summary, values);
     if (graphPanel) actions.append(graphPanel);
-    actions.append(summary, values);
     message.append(actions);
 }
 
