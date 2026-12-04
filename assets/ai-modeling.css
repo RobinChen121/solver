@@ -79,6 +79,18 @@
     overflow: visible;
 }
 
+.ai-model-text {
+    margin-top: .5rem;
+    color: var(--text-muted);
+    white-space: normal;
+}
+
+.ai-model-text pre {
+    margin: .35rem 0 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
 @media (max-width: 768px) {
     .ai-chat {
         padding: .55rem;

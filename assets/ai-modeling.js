@@ -1,5 +1,5 @@
 import { solvers } from './ai-solvers.js';
-import { fullModelToLp } from './full-model-lp.js';
+import { findLastModelDisplay, fullModelToLp } from './full-model-lp.js';
 import { parseSimplexLp } from './simplex-lp.js';
 import { drawLpGraph } from './lp-graph.js';
 
@@ -53,7 +53,7 @@ if (markdown) {
                 if (text.trim() && state.sCount[line] < state.blkIndent) return false;
                 lines.push(text);
             }
-            const tail = line === start ? first.slice(2) : lines.at(-1);
+            const tail = line === start ? first.slice(2) : lines[lines.length - 1];
             if (!tail.trimEnd().endsWith(delimiter)) continue;
             if (silent) return true;
             state.line = line + 1;
@@ -102,6 +102,20 @@ function addMessage(role, content) {
 function formatMathNumber(value) {
     const [mantissa, exponent] = String(value).split('e');
     return exponent === undefined ? mantissa : mantissa + '\\times 10^{' + Number(exponent) + '}';
+}
+
+function addModelTextFallback(message, reply) {
+    const display = findLastModelDisplay(reply);
+    if (!display) return null;
+    const details = document.createElement('details');
+    details.className = 'ai-model-text';
+    const title = document.createElement('summary');
+    title.textContent = 'View complete formula as text';
+    const source = document.createElement('pre');
+    source.textContent = display[0];
+    details.append(title, source);
+    message.append(details);
+    return details;
 }
 
 function formatMathVariable(name) {
@@ -310,14 +324,18 @@ form.addEventListener('submit', async event => {
         status.textContent = '';
         const convertedLp = fullModelToLp(result.reply);
         const model = convertedLp ? { format: 'cplex-lp', data: convertedLp } : result.model;
+        const modelText = addModelTextFallback(reply, result.reply);
         addSolverActions(reply, model);
         await typesetMath(reply);
         const displays = reply.querySelectorAll('.ai-display-math, mjx-container[display="true"]');
         const lastDisplay = displays[displays.length - 1];
         const formula = lastDisplay?.closest('.ai-display-math') ?? lastDisplay;
-        if (window.matchMedia('(max-width: 768px)').matches && formula) {
+        const rendered = formula?.matches('mjx-container') ? formula : formula?.querySelector('mjx-container');
+        if (modelText && (!rendered || rendered.querySelector('mjx-merror'))) modelText.open = true;
+        const scrollTarget = modelText?.open ? modelText : formula;
+        if (window.matchMedia('(max-width: 768px)').matches && scrollTarget) {
             // Keep the beginning of a tall model in view, even with solver controls below it.
-            chat.scrollTop += formula.getBoundingClientRect().top - chat.getBoundingClientRect().top -
+            chat.scrollTop += scrollTarget.getBoundingClientRect().top - chat.getBoundingClientRect().top -
                 chat.clientTop - 8;
         } else {
             chat.scrollTop = chat.scrollHeight;

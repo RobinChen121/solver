@@ -174,9 +174,13 @@ function convertAlignedModel(tex) {
     ].join('\n');
 }
 
-export function fullModelToLp(reply) {
+export function findLastModelDisplay(reply) {
     const displays = [...reply.matchAll(/\\\[([\s\S]*?)\\\]|\$\$([\s\S]*?)\$\$|\\begin\{(align(?:ed(?:at)?|at)?\*?|array|equation\*?|gather\*?)\}[\s\S]*?\\end\{\3\}/g)];
-    const final = displays.at(-1);
+    return displays[displays.length - 1];
+}
+
+export function fullModelToLp(reply) {
+    const final = findLastModelDisplay(reply);
     if (!final) return null;
     // A plain-text closing sentence can follow the final formulation.
     const trailing = reply.slice(final.index + final[0].length);
