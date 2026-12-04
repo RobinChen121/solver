@@ -12,6 +12,7 @@ website</a>.
 - [Milestones](#milestones)
 - [Textbook solver](#textbook-solver)
   - [Tableau implementation](#tableau-implementation)
+- [Industrial solvers](#industrial-solvers)
 
 
 # Milestones
@@ -32,8 +33,8 @@ Milestones for this online solver:
 - 2026/04/02: provide 3 pivoting rules and define the CSS for the component Radio.
 - 2026/04/24: provide some linear programming examples for users to select and define the CSS for Modal and Alert.
 - 2026/04/25: revise the memory leakage issue when using WASM from C++.
-- 2026/07/30: add a sidebar for switching between different solvers in the future.
-
+- 2026/07/30: add a sidebar for switching between different solvers/modelling approaches in the future.
+- 2026/12/04: add an AI-powered optimization modeling feature backed by Cloudflare Workers and the DeepSeek API. It formulates and solves linear programming (LP), mixed-integer programming (MIP), and general optimization problems using the open-source HiGHS solver, a standard textbook simplex method, and an entry-level industrial solver.
 
 ---
 # Textbook solver
@@ -94,6 +95,19 @@ The detailed steps are:
 >   
 > 5. Tableau Update (Pivoting)
 >   - Perform elementary row operations to update the tableau: scale the $\ell\text{th}$ row (pivot row) so that the pivot element $u_\ell$ becomes $1$, and eliminate all other entries in the pivot column to $0$.
+
+## Industrial solvers
+
+The textbook tableau is useful for explaining simplex, but practical solvers typically use more general representations and numerical techniques. Details vary by solver and problem, but common differences include:
+
+- **They usually do not store and update the full tableau.** Sparse constraint matrices are kept in a compact form, while the basis is represented by a factorization that can be updated and periodically recomputed. This saves memory and reduces unnecessary arithmetic for large, sparse models.
+- **They preprocess the model.** Presolve can detect infeasibility or unboundedness, remove redundant constraints and fixed variables, and simplify coefficients before optimization. Scaling may also be applied to reduce numerical difficulties caused by coefficients with very different magnitudes.
+- **They offer more than one algorithm.** In addition to primal simplex, solvers may use dual simplex or interior-point methods, and choose an approach based on the model and requested options. Simplex pricing and pivot choices are also more sophisticated than a single textbook rule.
+- **They handle a broader model form.** Users can often provide variable bounds, free variables, and different constraint senses directly; the solver transforms these as needed instead of requiring the user to first write the entire model in equality standard form.
+- **They account for finite-precision arithmetic.** Computations use tolerances rather than exact comparisons with zero. Solvers monitor numerical stability, may refactor the basis, and distinguish an approximate result from a proof of optimality, infeasibility, or unboundedness.
+- **They can reuse previous work.** For a sequence of related models, a solver may warm-start from a prior basis or solution instead of solving each model from scratch.
+
+These are implementation strategies, not changes to the underlying optimization problem. The textbook method remains valuable for understanding the logic of simplex; industrial solvers add machinery to make that logic efficient and reliable on larger, less tidy inputs.
 
 
 

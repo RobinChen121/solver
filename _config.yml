@@ -21,7 +21,7 @@
 title: Dr Zhen Chen's solver
 email: chen.zhen5526@gmail.com
 description: >- # this means to ignore newlines until "baseurl:"
-  An online solver to solve simple linear programming problems.
+  An online solver to solve linear programming, mixed-integer programming, and other optimization problems.
 baseurl: "/solver"
 url: "https://chen1024.com"
 twitter_username: jekyllrb

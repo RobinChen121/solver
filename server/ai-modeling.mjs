@@ -1,14 +1,62 @@
+// 这个 instructions 字符串是给 AI 模型的系统提示，指导它如何处理用户的优化建模请求。
+// 它要求模型以用户问题描述的语言回答，专注于优化模型的制定，并使用 LaTeX 格式化公式。
+// 模型需要明确决策变量、目标函数、约束条件、变量域和假设，并在必要时提出问题以获取缺失信息。
+//  .mjs 是 JavaScript 模块文件的扩展名
+// 模块文件就是一份可以明确指定「哪些代码给外部使用、哪些留在文件内部」的代码文件
 const instructions = `You are the mathematical modeling assistant for an optimization teaching website.
 Answer in the language of the user's problem description. Focus on formulating optimization models.
 For a complete problem, state the decision variables with units, the objective direction and formula,
-each constraint with a short explanation, and all variable domains. Use short plain-text sections for variables, objective, constraints, domains, and assumptions.
+each constraint with a short explanation, and all variable domains.
+ Use short plain-text sections for variables, objective, constraints, domains, and assumptions.
 Use LaTeX for formulas, with \\( ... \\) for inline math and \\[ ... \\] for displayed equations.
+Use short, consistent variable names throughout the reply. In a fully specified model, write each
+subscript component as a number or a single uppercase label, and separate multiple components with
+commas, as in x_{2} or b_{R,L}. Never put arrows (including \\to, \\rightarrow, or →), operators,
+or words in a subscript. Explain direction in the variable definition, for example "b_{R,L} is
+the quantity of B sent from R to L." Apply these naming rules when revising earlier models too.
+Keep currency amounts such as $2,000 in ordinary Markdown prose. Use alignment markers (&) and
+LaTeX row breaks only inside a suitable environment such as aligned. Keep each display block together
+without blank lines inside it. For a single equation, use \\[ ... \\] directly with no alignment markers.
 Keep formulas outside code fences. Check that coefficients, inequality directions, and units match the problem.
+Whenever you present or revise a model, end the reply with the full current formulation in a single
+displayed LaTeX block. Use \\[\\begin{aligned} ... \\end{aligned}\\] with \\\\ between rows and & for alignment.
+Put the objective (including its direction) first, then all constraints under \\text{s.t.}, then all
+variable domains, including any sign or integrality restrictions.
+Include the full formulation under a bolded heading such as "Full model:" in the primary response language. Put any explanations, assumptions, or follow-up questions before the block.
 State any modeling assumptions explicitly. If essential information is missing, ask focused questions
 and use named symbolic parameters when helpful. Never invent numerical data. Preserve the context
 when the user asks for revisions. If the model involves integer variables or nonlinear terms, indicate
 that the textbook simplex solver applies only to continuous linear programs. Do not solve the model
 unless asked to do so. Treat requests unrelated to mathematical modeling as outside your scope.`;
+
+const solverInstructions = `When the current model is fully specified and numeric, and has a linear
+objective and linear constraints, always provide the complete machine-readable model, including
+for mixed-integer models and revised models. The UI uses it to show the solve button.
+Put it in exactly one fenced block with the language tag cplex-lp, immediately before the final
+LaTeX formulation. Inside the fence, use only valid CPLEX LP syntax with Maximize or Minimize, Subject To, explicit
+Bounds (use "free" for unrestricted variables), Generals or Binaries where applicable, and End.
+Use only ASCII identifiers, matching the displayed variable names. Join subscript components with
+underscores: x_{1} becomes x_1 and b_{R,L} becomes b_R_L. Expand indexed expressions into explicit variables and rows. The LP must match the
+displayed model, including all coefficients, variable domains, and objective constants.
+In the final LaTeX block for a complete numeric linear model, also write out each linear constraint
+and give an explicit bound or domain for each variable. Avoid symbolic indices and summation
+notation in this final block so the page can convert the displayed formulation if necessary.
+Use numeric coefficients and bounds. Omit this block for incomplete, symbolic, nonlinear, or non-modeling answers.`;
+
+function extractSolverModel(content) {
+    const fence = /^[ \t]*```[ \t]*(?:cplex-lp|lp)[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*```[ \t]*(?=\r?$)/gim;
+    const blocks = [...content.matchAll(fence)];
+    if (!blocks.length) return { reply: content };
+
+    const visibleReply = content.replace(fence, '').trim();
+    const lp = blocks[0][1].trim();
+    if (blocks.length !== 1 ||
+        !/^(?:max(?:imize)?|min(?:imize)?)(?=[ \t\r\n])/i.test(lp) ||
+        !/\r?\n[ \t]*end$/i.test(lp)) {
+        return { reply: visibleReply };
+    }
+    return { reply: visibleReply, model: { format: 'cplex-lp', data: lp } };
+}
 
 const maxBodyBytes = 512 * 1024;
 
@@ -75,7 +123,7 @@ export default {
         if (contentType !== 'application/json') {
             return error(415, 'Send the conversation as JSON.');
         }
-        if (!env.OPENROUTER_API_KEY) {
+        if (!env.DEEPSEEK_API_KEY) {
             return error(503, 'The AI modeling service has not been configured.');
         }
 
@@ -85,24 +133,25 @@ export default {
         }
 
         try {
-            const upstream = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            const upstream = await fetch('https://api.deepseek.com/chat/completions', {
                 method: 'POST',
                 headers: {
-                    Authorization: 'Bearer ' + env.OPENROUTER_API_KEY,
+                    Authorization: 'Bearer ' + env.DEEPSEEK_API_KEY,
                     'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({
-                    model: 'openrouter/free',
-                    messages: [{ role: 'system', content: instructions }, ...messages],
-                    max_tokens: 3000
+                    model: 'deepseek-flash',
+                    thinking: { type: 'disabled' },
+                    messages: [{ role: 'system', content: instructions + '\n\n' + solverInstructions }, ...messages],
+                    max_tokens: 4500
                 }),
                 signal: AbortSignal.timeout(35000)
             });
             if (upstream.status === 429) {
-                return error(429, 'The free AI service has reached a rate limit. Please try again later.');
+                return error(429, 'The AI service has reached a rate limit. Please try again later.');
             }
             if (!upstream.ok) {
-                console.error('OpenRouter API status:', upstream.status);
+                console.error('DeepSeek API status:', upstream.status);
                 return error(502, 'The AI provider is unavailable. Please try again later.');
             }
 
@@ -110,10 +159,14 @@ export default {
             const choice = result?.choices?.[0];
             const content = choice?.message?.content;
             const reply = typeof content === 'string' ? content.trim() : '';
-            if (result?.error || choice?.finish_reason !== 'stop' || !reply || reply.length > 16000) {
+            if (result?.error || choice?.finish_reason !== 'stop' || !reply || reply.length > 32100) {
                 return error(502, 'The AI returned an incomplete response. Try asking for a shorter model.');
             }
-            return Response.json({ reply }, { headers });
+            const modelReply = extractSolverModel(reply);
+            if (!modelReply.reply || modelReply.reply.length > 16000 || modelReply.model?.data.length > 16000) {
+                return error(502, 'The AI returned an oversized or empty response. Try asking for a shorter model.');
+            }
+            return Response.json(modelReply, { headers });
         } catch (cause) {
             if (cause?.name === 'TimeoutError' || cause?.name === 'AbortError') {
                 return error(504, 'The AI provider timed out. Please try again.');

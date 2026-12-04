@@ -1,5 +1,11 @@
 <nav class="sidebar-nav-container">
     <ul class="sidebar-nav"> <!-- ul 是一个无序列表 -->
+        <li class="nav-item"> <!-- li 是列表项 -->
+            <a href="{{ '/ai-modeling/' | relative_url }}" class="nav-link{% if page.url == '/ai-modeling/' %} active{% endif %}">
+                <span class="nav-text">AI Modeling</span>
+            </a>
+        </li>
+
         <li class="nav-item">
             <a href="{{ '/' | relative_url }}" class="nav-link {% if page.url == '/' %}active{% endif %}">
                 <!-- Textbook 图标 -->
@@ -14,10 +20,5 @@
 <!--                <span class="nav-text">Industrial solver</span>-->
 <!--            </a>-->
 <!--        </li>-->
-        <li class="nav-item">
-            <a href="{{ '/ai-modeling/' | relative_url }}" class="nav-link{% if page.url == '/ai-modeling/' %} active{% endif %}">
-                <span class="nav-text">AI Modeling</span>
-            </a>
-        </li>
     </ul>
 </nav>

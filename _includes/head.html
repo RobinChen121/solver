@@ -1,46 +1,175 @@
+
+<!-- head 定义网页的头部，主要包含网页配置和资源引用，不直接显示在网页正文中 -->
 <head>
-  <meta charset="utf-8" /> <!-- meta 是元数据标签，用于定义网页的元信息，如字符编码、作者、描述等。-->
-  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  {%- seo -%}
-  <!--  <link rel="stylesheet" href="{{ site.baseurl }}/assets/main.css | relative_url">-->
-  <link rel="stylesheet" href="{{ '/assets/main.css' | relative_url }}" />
-  {%- feed_meta -%} {%- if jekyll.environment == 'production' and
-  site.google_analytics -%} {%- include google-analytics.html -%} {%- endif -%}
 
-  <!-- data:, 表示一个内容为空的 Data URL，不需要向服务器请求任何外部文件 -->
-  <link rel="icon" href="data:," /> <!--将网页的 favicon（网站图标）设置为空，从而避免浏览器自动请求 /favicon.ico 文件-->
-  {% if site.icon %}
+    <!-- 设置网页字符编码为 UTF-8，以正确显示中文、英文及其他特殊字符 -->
+    <meta charset="utf-8" />
 
-  <!-- Font Awesome 6 CDN，引入一些图标 -->
-  <link
-    rel="stylesheet" <!-- rel="stylesheet" 表示 引入 CSS 样式文件 -->
-    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
-  />
+    <!-- 要求 Internet Explorer 使用其最高版本的渲染模式 -->
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
 
-  <!-- 公式行内引用-->
-  <script>
-    MathJax = {
-      {% if page.url == '/ai-modeling/' %}
-      loader: { load: ['ui/safe'] },
-      options: {
-        safeOptions: { allow: { URLs: 'none', classes: 'none', cssIDs: 'none', styles: 'none' } }
-      },
-      {% endif %}
-      tex: {
-        inlineMath: [['$', '$'], ['\\(', '\\)']],
-        displayMath: [
-          ['$$', '$$'],
-          ['\\[', '\\]'],
-        ],
-      },
-      chtml: {
-        scale: 0.92 /* 🌟 将默认 100% 缩小到 92%，让行内公式与周围文字完美契合 */
-      },
-      svg: {
-        scale: 0.92 /* 如果你使用的是 SVG 模式，也加上这一行 */
-      }
-    };
-  </script>
-  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" defer></script>
+    <!-- 设置网页视口宽度等于设备屏幕宽度，初始缩放比例为 1，实现移动端适配 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <!-- 调用 Jekyll SEO 插件，自动生成网页标题、描述等搜索引擎优化信息 -->
+    {%- seo -%}
+
+    <!-- 引入网站的主要 CSS 样式文件，relative_url 根据网站的 baseurl 生成正确路径 -->
+    <link rel="stylesheet" href="{{ '/assets/main.css' | relative_url }}" />
+
+    <!-- 调用 Jekyll Feed 插件，生成 RSS/Atom 订阅源的元数据链接 -->
+    {%- feed_meta -%}
+
+    <!-- 判断当前环境是否为生产环境，以及是否配置了 Google Analytics -->
+    {%- if jekyll.environment == 'production' and site.google_analytics -%}
+
+    <!-- 引入 _includes/google-analytics.html 文件，用于统计网站访问情况 -->
+    {%- include google-analytics.html -%}
+
+    <!-- 结束 Google Analytics 的条件判断 -->
+    {%- endif -%}
+
+
+    <!-- ============================== -->
+    <!-- 1. 网站图标 Favicon             -->
+    <!-- ============================== -->
+
+    <!-- 判断 _config.yml 中是否配置了 icon 参数 -->
+    {% if site.icon %}
+
+    <!-- 如果配置了 icon，则使用指定的图片作为网站图标 -->
+    <link rel="icon" href="{{ site.icon | relative_url }}" />
+
+    <!-- 如果没有配置 icon 参数 -->
+    {% else %}
+
+    <!-- 使用空的 Data URL 作为网站图标，避免浏览器自动请求 /favicon.ico -->
+    <link rel="icon" href="data:," />
+
+    <!-- 结束网站图标的条件判断 -->
+    {% endif %}
+
+
+    <!-- ============================== -->
+    <!-- 2. Font Awesome 图标库          -->
+    <!-- ============================== -->
+
+    <!-- rel="stylesheet" 表示引入 CSS 样式表 -->
+    <!-- href 指定 Font Awesome 6.5.0 样式文件的 CDN 网络地址 -->
+    <link
+            rel="stylesheet"
+            href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
+    />
+
+
+    <!-- ============================== -->
+    <!-- 3. MathJax 数学公式配置          -->
+    <!-- ============================== -->
+
+    <!-- script 标签用于编写或引入 JavaScript 代码 -->
+    <script>
+
+        // 定义全局 MathJax 配置对象，在 MathJax 库加载前设置其运行参数
+        window.MathJax = {
+
+        // Jekyll 在生成网页时判断当前页面是否为 AI 数学建模页面
+        {% if page.url == '/ai-modeling/' %}
+
+        // loader 用于指定 MathJax 需要额外加载的组件
+        loader: {
+
+            // 加载安全扩展，限制数学公式中潜在的不安全内容
+            load: ['ui/safe']
+
+        }, // 结束 loader 配置
+
+        // options 用于设置 MathJax 文档级别的选项
+        options: {
+
+            // 配置安全扩展的过滤规则
+            safeOptions: {
+
+                // 指定数学公式中允许使用的属性
+                allow: {
+
+                    // 禁止数学公式中嵌入 URL 链接
+                    URLs: 'none',
+
+                        // 禁止数学公式指定自定义 CSS 类名
+                        classes: 'none',
+
+                        // 禁止数学公式指定自定义 HTML 元素 ID
+                        cssIDs: 'none',
+
+                        // 禁止数学公式指定自定义 CSS 样式
+                        styles: 'none'
+
+                } // 结束 allow 配置
+
+            } // 结束 safeOptions 配置
+
+        }, // 结束 options 配置
+
+        // 结束 Jekyll 的页面条件判断
+        {% endif %}
+
+
+        // tex 用于配置 MathJax 如何识别和解析 LaTeX 数学公式
+        tex: {
+
+            // 设置行内公式的起始和结束符号
+            // AI 建模页面保留单个美元符号用于金额。
+            // JavaScript 字符串中需要使用 \\ 表示一个反斜杠
+            inlineMath: [
+                {% unless page.url == '/ai-modeling/' %}
+                ['$', '$'],       // 使用单个美元符号包围行内公式
+                {% endunless %}
+                ['\\(', '\\)']    // 使用圆括号形式包围行内公式
+            ],
+
+                // 设置独立公式（单独占据一行的公式）的起始和结束符号
+                displayMath: [
+                ['$$', '$$'],     // 使用两个美元符号包围独立公式
+                ['\\[', '\\]']    // 使用方括号形式包围独立公式
+            ]
+
+        }, // 结束 tex 配置
+
+
+        // chtml 表示 Common HTML，是 MathJax 的一种公式输出方式
+        chtml: {
+
+            // 将数学公式的整体缩放比例设置为默认大小的 92%
+            scale: 0.92
+
+        }, // 结束 chtml 配置
+
+
+        // svg 表示使用可缩放矢量图形的公式输出方式
+        svg: {
+
+            // 如果使用 SVG 渲染方式，将公式缩放比例设置为 92%
+            scale: 0.92
+
+        } // 结束 svg 配置
+
+        }; // 结束 MathJax 全局配置对象
+
+    </script>
+
+
+    <!-- ============================== -->
+    <!-- 4. 加载 MathJax 数学公式渲染库   -->
+    <!-- ============================== -->
+
+    <!-- src 指定 JavaScript 文件的 CDN 网络地址 -->
+    <!-- @3 表示使用 MathJax 3.x 版本 -->
+    <!-- tex-mml-chtml.js 支持 TeX 和 MathML 输入，并使用 Common HTML 输出 -->
+    <!-- defer 表示在 HTML 文档解析完成后执行该外部 JavaScript 文件 -->
+    <script
+            src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"
+            defer
+    ></script>
+
+    <!-- 结束网页头部 -->
 </head>

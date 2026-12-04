@@ -20,7 +20,7 @@
     display: flex;
     flex-direction: column;
     gap: .75rem;
-    min-height: 14rem;
+    min-height: 3rem; // 设置最小高度为 3rem, rem 是相对于根元素字体大小的单位，1rem 通常等于 16px
     max-height: 55vh;
     overflow-y: auto;
     margin-bottom: .75rem;
@@ -39,7 +39,7 @@
 
 .ai-message-user {
     align-self: flex-end;
-    background: #1d4ed8;
+    background: #90a8ec;
     color: white;
 }
 
@@ -104,4 +104,40 @@
 
 .ai-status:empty {
     display: none;
+}
+
+.ai-solver-actions {
+    margin-top: .75rem;
+    padding-top: .75rem;
+    border-top: 1px solid var(--border-color);
+    white-space: normal;
+}
+
+.ai-solver-actions p {
+    margin: .5rem 0 0;
+}
+
+.ai-solver-note {
+    color: var(--text-muted);
+    font-size: .875rem;
+}
+
+.ai-solver-actions button + button {
+    margin-inline-start: .5rem;
+}
+
+.ai-solver-actions p:empty {
+    display: none;
+}
+
+.ai-solver-actions dl {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+    column-gap: 0.25rem;
+    margin: .4rem 0 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.ai-solver-actions dd {
+    margin: 0;
 }

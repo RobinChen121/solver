@@ -1,3 +1,6 @@
+import { solvers } from './ai-solvers.js';
+import { fullModelToLp } from './full-model-lp.js';
+
 const modeling = document.querySelector('.ai-modeling');
 const chat = modeling.querySelector('.ai-chat');
 const welcome = chat.firstElementChild;
@@ -8,8 +11,28 @@ const clear = form.querySelector('.ai-clear');
 const status = form.querySelector('.ai-status');
 const endpoint = modeling.dataset.endpoint;
 const markdown = window.markdownit?.({ html: false });
-const mathExpression = /\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\]|\$\$[\s\S]+?\$\$|\$(?![\s$])(?:\\.|[^\\$\n])+?\$(?![\d$])/y;
+const mathExpression = /\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\]|\$\$[\s\S]+?\$\$/y;
 let history = [];
+let pendingTypeset = Promise.resolve();
+
+function typesetMath(element) {
+    pendingTypeset = pendingTypeset.then(async () => {
+        const mathJax = window.MathJax;
+        await mathJax?.startup?.promise;
+        if (element.isConnected) await mathJax?.typesetPromise?.([element]);
+    }).catch(error => console.warn('Could not render formulas.', error));
+    return pendingTypeset;
+}
+
+function normalizeDisplayMath(expression) {
+    if (expression.startsWith('\\(')) return expression;
+
+    const tex = expression.slice(2, -2);
+    // Leave explicit environments and escaped literal ampersands intact.
+    if (/\\begin\s*\{/.test(tex) || !/(?:\\[\s\S]|[^\\&])*&/y.test(tex)) return expression;
+
+    return '\\[\\begin{aligned}' + tex + '\\end{aligned}\\]';
+}
 
 if (markdown) {
     // Keep math delimiters and TeX operators intact during Markdown parsing.
@@ -18,7 +41,7 @@ if (markdown) {
         const match = mathExpression.exec(state.src);
         if (!match || mathExpression.lastIndex > state.posMax) return false;
 
-        if (!silent) state.push('chat_math', '', 0).content = match[0];
+        if (!silent) state.push('chat_math', '', 0).content = normalizeDisplayMath(match[0]);
         state.pos = mathExpression.lastIndex;
         return true;
     });
@@ -43,6 +66,95 @@ function addMessage(role, content) {
     chat.append(message);
     chat.scrollTop = chat.scrollHeight;
     return message;
+}
+
+function formatMathNumber(value) {
+    const [mantissa, exponent] = String(value).split('e');
+    return exponent === undefined ? mantissa : mantissa + '\\times 10^{' + Number(exponent) + '}';
+}
+
+function formatMathVariable(name) {
+    const compact = /^([a-z])([A-Z])$/.exec(name);
+    const [base, ...indices] = compact ? compact.slice(1) : name.split('_');
+    if (!/^[A-Za-z][A-Za-z0-9]*$/.test(base) ||
+        indices.some(index => !/^[A-Za-z0-9]+$/.test(index))) return name;
+    const symbol = base.length === 1 ? base : '\\mathrm{' + base + '}';
+    return '\\(' + symbol + (indices.length ? '_{' + indices.join(',') + '}' : '') + '\\)';
+}
+
+function showSolution(values, result) {
+    if (Number.isFinite(result.objective)) {
+        const objective = document.createElement('p');
+        objective.textContent = 'Objective value: \\(z^* = ' + formatMathNumber(result.objective) + '\\)';
+        values.append(objective);
+    }
+    const variables = result.variables?.filter(([, value]) => Number.isFinite(value));
+    if (!variables?.length) return;
+
+    const list = document.createElement('dl');
+    const constraint_header = document.createElement('p');
+    constraint_header.textContent = 'Decision variable values:';
+    values.append(constraint_header);
+    list.setAttribute('aria-label', 'Decision variable values');
+    for (const [name, value] of variables) {
+        const term = document.createElement('dt');
+        term.textContent = formatMathVariable(name);
+        if (term.textContent === name) term.className = 'tex2jax_ignore';
+        const definition = document.createElement('dd');
+        definition.textContent = '\\(= ' + formatMathNumber(value) + '\\)';
+        list.append(term, definition);
+    }
+    values.append(list);
+}
+
+function addSolverActions(message, model) {
+    const availableSolvers = typeof model?.data === 'string' && model.data.trim()
+        ? solvers.filter(solver => solver.format === model.format)
+            .map(solver => ({ solver, input: solver.prepare ? solver.prepare(model) : model }))
+            .filter(({ input }) => input !== null)
+        : [];
+    if (!availableSolvers.length) {
+        const notice = document.createElement('p');
+        notice.className = 'ai-solver-actions';
+        notice.textContent = 'Could not read a solver-ready model from this reply. If the model is complete and linear, ask the assistant to include an explicit CPLEX LP block.';
+        message.append(notice);
+        return;
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'ai-solver-actions';
+    const summary = document.createElement('p');
+    summary.setAttribute('role', 'status');
+    const values = document.createElement('div');
+    const buttons = availableSolvers.map(({ solver, input }) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = solver.label ?? ('Solve with ' + solver.name);
+        button.addEventListener('click', async () => {
+            buttons.forEach(control => { control.disabled = true; });
+            summary.textContent = 'Solving with ' + solver.name + '…';
+            window.MathJax?.typesetClear?.([values]);
+            values.replaceChildren();
+
+            try {
+                const result = await solver.solve(input);
+                if (!message.isConnected) return;
+                summary.textContent = solver.name + ' · ' + result.status;
+                showSolution(values, result);
+                await typesetMath(values);
+            } catch (error) {
+                summary.textContent = error.message;
+            } finally {
+                buttons.forEach(control => { control.disabled = false; });
+            }
+        });
+        return button;
+    });
+    const note = document.createElement('p');
+    note.className = 'ai-solver-note';
+    note.textContent = 'HiGHS is an open-source solver. Simplex1 implements the standard textbook simplex method. Simplex2 is an entry-level industrial solver.';
+    actions.append(...buttons, note, summary, values);
+    message.append(actions);
 }
 
 clear.addEventListener('click', () => {
@@ -90,13 +202,10 @@ form.addEventListener('submit', async event => {
         history = [...messages, { role: 'assistant', content: result.reply }];
         const reply = addMessage('assistant', result.reply);
         status.textContent = '';
-        const mathJax = window.MathJax;
-        try {
-            await mathJax?.startup?.promise;
-            await mathJax?.typesetPromise?.([reply]);
-        } catch (error) {
-            console.warn('Could not render the reply formulas.', error);
-        }
+        const convertedLp = fullModelToLp(result.reply);
+        const model = convertedLp ? { format: 'cplex-lp', data: convertedLp } : result.model;
+        addSolverActions(reply, model);
+        await typesetMath(reply);
         chat.scrollTop = chat.scrollHeight;
     } catch {
         pending.remove();
