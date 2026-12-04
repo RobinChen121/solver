@@ -39,7 +39,7 @@ npx wrangler dev --config server/wrangler.toml --ip localhost --port 8787 --var 
 bundle exec jekyll serve
 ```
 
-Open http://localhost:4000/solver/ai-modeling/. Use `localhost` for the Jekyll page so its origin matches the Worker’s local configuration.
+Open http://localhost:4000/solver/ for AI Modeling. Use `localhost` for the Jekyll page so its origin matches the Worker’s local configuration. The standalone solver is available through **Manual modelling** in the sidebar.
 
 ### Deploy with GitHub Pages
 

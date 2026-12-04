@@ -73,7 +73,7 @@
         window.MathJax = {
 
         // Jekyll 在生成网页时判断当前页面是否为 AI 数学建模页面
-        {% if page.url == '/ai-modeling/' %}
+        {% if page.url == '/' %}
 
         // loader 用于指定 MathJax 需要额外加载的组件
         loader: {
@@ -121,7 +121,7 @@
             // AI 建模页面保留单个美元符号用于金额。
             // JavaScript 字符串中需要使用 \\ 表示一个反斜杠
             inlineMath: [
-                {% unless page.url == '/ai-modeling/' %}
+                {% unless page.url == '/' %}
                 ['$', '$'],       // 使用单个美元符号包围行内公式
                 {% endunless %}
                 ['\\(', '\\)']    // 使用圆括号形式包围行内公式
