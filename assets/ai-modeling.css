@@ -73,6 +73,12 @@
     white-space: pre-wrap;
 }
 
+.ai-display-math mjx-container[display="true"] {
+    width: max-content;
+    min-width: 100%;
+    overflow: visible;
+}
+
 @media (max-width: 768px) {
     .ai-chat {
         padding: .55rem;
@@ -81,6 +87,10 @@
     .ai-message {
         box-sizing: border-box;
         max-width: 100%;
+    }
+
+    .ai-message-markdown {
+        overflow-x: visible;
     }
 
     .ai-message .ai-message-markdown mjx-container[display="true"] {

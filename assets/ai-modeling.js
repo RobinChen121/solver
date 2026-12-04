@@ -312,7 +312,16 @@ form.addEventListener('submit', async event => {
         const model = convertedLp ? { format: 'cplex-lp', data: convertedLp } : result.model;
         addSolverActions(reply, model);
         await typesetMath(reply);
-        chat.scrollTop = chat.scrollHeight;
+        const displays = reply.querySelectorAll('.ai-display-math, mjx-container[display="true"]');
+        const lastDisplay = displays[displays.length - 1];
+        const formula = lastDisplay?.closest('.ai-display-math') ?? lastDisplay;
+        if (window.matchMedia('(max-width: 768px)').matches && formula) {
+            // Keep the beginning of a tall model in view, even with solver controls below it.
+            chat.scrollTop += formula.getBoundingClientRect().top - chat.getBoundingClientRect().top -
+                chat.clientTop - 8;
+        } else {
+            chat.scrollTop = chat.scrollHeight;
+        }
     } catch {
         pending.remove();
         input.value = content;
