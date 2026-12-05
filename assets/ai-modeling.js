@@ -13,7 +13,7 @@ const clear = form.querySelector('.ai-clear');
 const status = form.querySelector('.ai-status');
 const endpoint = modeling.dataset.endpoint;
 const markdown = window.markdownit?.({ html: false });
-const mathExpression = /\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\]|\$\$[\s\S]+?\$\$/y;
+const mathExpression = /\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\]|\$\$[\s\S]+?\$\$|\$(?![\s$])(?:\\[^\n]|[^\\$\n])+?(?<!\s)\$(?![\d$])/y;
 let history = [];
 let pendingTypeset = Promise.resolve();
 const chatGraphs = new Set();
@@ -27,8 +27,12 @@ function typesetMath(element) {
     return pendingTypeset;
 }
 
-function normalizeDisplayMath(expression) {
+function normalizeMath(expression) {
     if (expression.startsWith('\\(')) return expression;
+    if (expression.startsWith('$') && !expression.startsWith('$$')) {
+        // Convert explicit Markdown math without making MathJax scan prose for currency.
+        return '\\(' + expression.slice(1, -1) + '\\)';
+    }
 
     const tex = expression.slice(2, -2);
     // Leave explicit environments and escaped literal ampersands intact.
@@ -57,7 +61,7 @@ if (markdown) {
             if (!tail.trimEnd().endsWith(delimiter)) continue;
             if (silent) return true;
             state.line = line + 1;
-            state.push('chat_math_block', '', 0).content = normalizeDisplayMath(lines.join('\n').trimEnd());
+            state.push('chat_math_block', '', 0).content = normalizeMath(lines.join('\n').trimEnd());
             return true;
         }
         return false;
@@ -72,7 +76,7 @@ if (markdown) {
         const match = mathExpression.exec(state.src);
         if (!match || mathExpression.lastIndex > state.posMax) return false;
 
-        if (!silent) state.push('chat_math', '', 0).content = normalizeDisplayMath(match[0]);
+        if (!silent) state.push('chat_math', '', 0).content = normalizeMath(match[0]);
         state.pos = mathExpression.lastIndex;
         return true;
     });
