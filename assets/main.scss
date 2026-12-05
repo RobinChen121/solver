@@ -256,14 +256,10 @@ a:hover {
   color: var(--link-color);
 }
 
-/* 画图容器的设置 */
-/* margin :0 auto左右自动分配空间，相当于居中， padding-bottom 让下面不覆盖 footer */
 #calculator {
-  width: 100%;
-  max-width: 900px;
-  height: 750px;
-  padding-bottom: 120px;
-  margin: 0 auto 0px; /* 上，左右，下间距 */
+  width: 80%;
+  margin: 1rem 0 0;
+  text-align: left;
 }
 
 
@@ -1296,6 +1292,12 @@ div#container_tableaux { // 这个#是针对id，点 . 是针对 class 的
 
   /* 如果样式被默认的 .wrapper 覆盖，可以加上 max-width 限制防止右侧无限拉伸 */
   max-width: 1000px;
+}
+
+.main-body:has(#calculator),
+.simplex-main-container:has(#calculator) {
+  max-width: 1320px;
+  margin-inline: 0;
 }
 
 /* 移动端适配 */

@@ -1,7 +1,7 @@
 import { solvers } from './ai-solvers.js';
 import { findLastModelDisplay, fullModelToLp } from './full-model-lp.js';
 import { parseSimplexLp } from './simplex-lp.js';
-import { drawLpGraph } from './lp-graph.js';
+import { renderInteractiveLpGraph } from './interactive-lp-graph.js';
 
 const modeling = document.querySelector('.ai-modeling');
 const chat = modeling.querySelector('.ai-chat');
@@ -16,7 +16,6 @@ const markdown = window.markdownit?.({ html: false });
 const mathExpression = /\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\]|\$\$[\s\S]+?\$\$|\$(?![\s$])(?:\\[^\n]|[^\\$\n])+?(?<!\s)\$(?![\d$])/y;
 let history = [];
 let pendingTypeset = Promise.resolve();
-const chatGraphs = new Set();
 
 function typesetMath(element) {
     pendingTypeset = pendingTypeset.then(async () => {
@@ -167,54 +166,27 @@ function addGraphButton(actions, message, model) {
     const panel = document.createElement('div');
     panel.hidden = true;
     const explanation = document.createElement('p');
-    const description = graphModel.discrete
-        ? 'Continuous relaxation. The shaded region includes points that do not satisfy integer restrictions.'
-        : 'The shaded area is the feasible region. Move slider \\(c\\) to change the dashed objective line.';
-    explanation.textContent = description;
-    const frame = document.createElement('div');
-    frame.className = 'ai-graph-frame';
-    frame.hidden = true;
-    const legend = document.createElement('div');
-    legend.className = 'ai-graph-axis-labels';
-    legend.hidden = true;
+    explanation.textContent = graphModel.discrete
+        ? 'Continuous relaxation. The graph and optimum ignore integer restrictions.'
+        : 'Drag the orange objective line or use the slider to change Z.';
     const graph = document.createElement('div');
-    graph.className = 'ai-lp-graph';
-    graph.setAttribute('aria-label', 'Graph of the linear model');
-    frame.append(graph, legend);
-    panel.append(explanation, frame);
+    graph.className = 'lp-plot';
+    panel.append(explanation, graph);
 
-    let calculator;
+    let rendered = false;
     button.addEventListener('click', () => {
-        if (calculator) {
-            panel.hidden = !panel.hidden;
-            button.setAttribute('aria-expanded', String(!panel.hidden));
-            return;
-        }
-        panel.hidden = false;
-        button.setAttribute('aria-expanded', 'true');
-        if (!window.Desmos?.GraphingCalculator) {
-            explanation.textContent = 'Could not load Desmos. Check your connection and try again.';
-            return;
-        }
-        message.classList.add('ai-message-with-graph');
-        frame.hidden = false;
-        try {
-            calculator = window.Desmos.GraphingCalculator(graph, { expressionsCollapsed: true });
-            drawLpGraph(calculator, graphModel, { fit: true, axisLabels: ['', ''] });
-            explanation.textContent = description;
-            typesetMath(explanation);
-            // legend.textContent = '\\(x\\)-axis · \\(y\\)-axis';
-            // typesetMath(legend).then(() => {
-            //     const labels = legend.querySelectorAll('mjx-container');
-            //     legend.hidden = labels.length !== 2 || Boolean(legend.querySelector('mjx-merror'));
-            // });
-            chatGraphs.add(calculator);
-        } catch (error) {
-            calculator?.destroy();
-            calculator = undefined;
-            frame.hidden = true;
-            explanation.textContent = 'Could not draw the model. Try again.';
-            console.warn(error);
+        panel.hidden = !panel.hidden;
+        button.setAttribute('aria-expanded', String(!panel.hidden));
+        message.classList.toggle('ai-message-with-graph', !panel.hidden);
+        if (!panel.hidden && !rendered) {
+            try {
+                renderInteractiveLpGraph(graph, graphModel);
+                typesetMath(graph);
+                rendered = true;
+            } catch (error) {
+                explanation.textContent = 'Could not draw the model.';
+                console.warn(error);
+            }
         }
     });
     actions.append(button);
@@ -281,8 +253,6 @@ function addSolverActions(message, model) {
 
 clear.addEventListener('click', () => {
     history = [];
-    for (const calculator of chatGraphs) calculator.destroy();
-    chatGraphs.clear();
     window.MathJax?.typesetClear?.([chat]);
     chat.replaceChildren(welcome);
     status.textContent = '';

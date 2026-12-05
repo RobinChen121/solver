@@ -172,32 +172,107 @@
     max-width: 100%;
 }
 
-.ai-lp-graph {
-    height: 550px;
-    isolation: isolate;
-}
-
-.ai-graph-frame {
-    position: relative;
+.lp-plot {
     margin-top: .5rem;
+    border: 1px solid var(--border-color);
+    border-radius: 1rem;
+    background: var(--bg-color);
+    overflow: hidden;
+    font-variant-numeric: tabular-nums;
 }
 
-.ai-graph-axis-labels {
-    position: absolute;
-    z-index: 1;
-    inset-block-start: .5rem;
-    inset-inline: 3rem;
-    width: fit-content;
-    max-width: calc(100% - 6rem);
-    margin-inline: auto;
-    padding: .25rem .5rem;
-    border-radius: .35rem;
-    background: var(--card-bg);
-    font-size: .875rem;
+.lp-legend,
+.lp-summary,
+.lp-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .6rem 1rem;
+    padding: .8rem 1rem;
+    margin: 0;
+    font-size: .85rem;
+}
+
+.lp-legend {
+    list-style: none;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.lp-key::before {
+    content: '';
+    display: inline-block;
+    width: .85rem;
+    height: .25rem;
+    margin-inline-end: .35rem;
+    border-radius: .25rem;
+    vertical-align: middle;
+    background: var(--lp-key);
+}
+
+.lp-key-dashed::before {
+    width: 2.25rem;
+    height: 3px;
+    border-radius: 0;
+    background: repeating-linear-gradient(to right, var(--lp-key) 0 8px, transparent 8px 14px);
+}
+
+.lp-plot svg {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.lp-plot svg text {
+    fill: currentColor;
+    font: 13px system-ui, sans-serif;
+    paint-order: stroke;
+    stroke: var(--bg-color);
+    stroke-width: 2px;
     pointer-events: none;
 }
 
-.ai-chat:has(:not([hidden]) > .ai-graph-frame:not([hidden])) {
+.lp-plot svg [hidden] { display: none; }
+.lp-grid { stroke: currentColor; opacity: .15; stroke-dasharray: 3 4; }
+.lp-axis { stroke: currentColor; opacity: .4; }
+.lp-region { fill: #5686de; fill-opacity: .25; stroke: #5686de; stroke-width: 1.5; }
+.lp-boundary { stroke-width: 2; }
+.lp-constraint-label,
+.lp-axis-title { pointer-events: none; }
+.lp-chart-formula {
+    display: inline-block;
+    font: 13px/1.4 system-ui, sans-serif;
+    white-space: nowrap;
+}
+.lp-constraint-label .lp-chart-formula {
+    padding: 2px 5px;
+    border-radius: .25rem;
+    background: var(--bg-color);
+}
+.lp-axis-title-end { text-align: right; }
+.lp-objective { stroke: #c45216; stroke-width: 3; stroke-dasharray: 8 4; }
+.lp-objective-hit { stroke: transparent; stroke-width: 27; pointer-events: stroke; cursor: grab; touch-action: none; }
+.lp-objective-hit:active { cursor: grabbing; }
+.lp-vertex, .lp-optimum { stroke: var(--bg-color); stroke-width: 2; pointer-events: none; }
+.lp-vertex { fill: #315cba; }
+.lp-optimum { fill: #008461; }
+
+.lp-summary,
+.lp-controls {
+    border-top: 1px solid var(--border-color);
+}
+
+.lp-summary {
+    justify-content: space-between;
+    background: var(--card-bg);
+}
+
+.lp-slider {
+    flex: 1 1 100%;
+    min-width: 0;
+    accent-color: #c45216;
+}
+
+.ai-chat:has(.ai-message-with-graph) {
     max-height: 800px;
 }
 

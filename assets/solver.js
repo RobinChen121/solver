@@ -47,13 +47,13 @@ let initial_model_latex = `\\[\\begin{aligned}
     &x_1\\geq 0, x_2\\geq 0. 
     \\end{aligned}\\]`;
 
-/** @type {HTMLElement} */
-elt = document.getElementById("calculator");
-const calculator = Desmos.GraphingCalculator(elt, {
-    // expressionsCollapsed: true, // // 默认折叠表达式列表
-    // invertedColors: false,
-});
-elt.style.display = "none";
+const graphContainer = document.getElementById("calculator");
+
+function clearManualGraph() {
+    window.MathJax?.typesetClear?.([graphContainer]);
+    graphContainer.replaceChildren();
+    graphContainer.hidden = true;
+}
 
 
 
@@ -79,6 +79,7 @@ function closeModal() {
 }
 
 function selectExample() {
+    clearManualGraph();
     let example_num = Number(document.querySelector('input[name="exampleNO"]:checked').value)
     switch (example_num) {
         case 0:
@@ -473,13 +474,7 @@ function setObjectiveSense(value) {
 }
 
 function inputCoefficients() {
-    elt.style.display = "none";
-    // Remove all expressions
-    let arrs = calculator.getExpressions();
-    for (let arr of arrs) {
-        let id_str = arr.id;
-        calculator.removeExpression({id: id_str});
-    }
+    clearManualGraph();
 
     obj_sense = Number(document.getElementById("select_obj_sense").value);
     var_num = Number(document.getElementById("input_var_num").value);
@@ -1138,6 +1133,7 @@ function renderLatexModel(obj_sense, obj_coe, con_lhs = [], con_sense = [], con_
 }
 
 function generateFullModel() {
+    clearManualGraph();
     // document.getElementById("button_input_constr").disabled = true;
     // document.getElementById("button_add_constr").disabled = true;
     // document.getElementById("button_remove_constr").disabled = true;
@@ -1250,13 +1246,7 @@ function reset() {
     con_var_artificial = [];
     standardized = false;
 
-    elt.style.display = "none";
-    // Remove all expressions
-    let arrs = calculator.getExpressions();
-    for (let arr of arrs) {
-        let id_str = arr.id;
-        calculator.removeExpression({id: id_str});
-    }
+    clearManualGraph();
 
     // innerHTML 会把 tag 也返回
     // 1. 获取目标元素
@@ -1270,21 +1260,45 @@ function reset() {
 }
 
 async function drawPicture() {
-    if (var_num > 2) {
+    if (var_num !== 2) {
         document.getElementById("myAlert").style.display = "flex";
         return 0;
     }
 
-    const { drawLpGraph } = await import("./lp-graph.js");
-    MathJax.typeset();
-    elt.style.display = "block";
-    drawLpGraph(calculator, {
+    clearManualGraph();
+    const types = var_sign.slice(0, var_num);
+    const model = {
+        variables: ["x_1", "x_2"],
         matrix: con_lhs.slice(0, constraint_num),
         rhs: con_rhs.slice(0, constraint_num),
         senses: con_sense.slice(0, constraint_num),
-        signs: var_sign.slice(0, var_num),
-        objective: obj_coe.slice(0, var_num)
-    });
+        signs: types,
+        objective: obj_coe.slice(0, var_num),
+        direction: obj_sense
+    };
+    const note = document.createElement("p");
+    const plot = document.createElement("div");
+    plot.className = "lp-plot";
+    note.textContent = types.some(type => type === 3 || type === 4)
+        ? "Continuous relaxation. The graph and optimum ignore integer restrictions."
+        : "Drag the orange objective line or use the slider to change Z.";
+    graphContainer.append(note, plot);
+    graphContainer.hidden = false;
+
+    try {
+        const { renderInteractiveLpGraph } = await import("./interactive-lp-graph.js");
+        if (!plot.isConnected) return;
+        renderInteractiveLpGraph(plot, model, { showVariableDomains: true });
+        const mathJax = window.MathJax;
+        await mathJax?.startup?.promise;
+        if (plot.isConnected) await mathJax?.typesetPromise?.([plot]);
+    } catch (error) {
+        if (plot.isConnected && !plot.hasChildNodes()) {
+            plot.remove();
+            note.textContent = "Could not draw the model. Try again.";
+        }
+        console.warn(error);
+    }
 }
 
 
