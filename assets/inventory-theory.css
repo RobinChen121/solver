@@ -1,0 +1,167 @@
+.inventory-page {
+    --inventory-total: #2563b8;
+    --inventory-first: #007d76;
+    --inventory-second: #aa531e;
+    --inventory-optimum: #774bb5;
+    margin: 1.5rem auto 2.5rem;
+    max-width: 58rem;
+    color: var(--text-color);
+}
+
+[data-theme="dark"] .inventory-page {
+    --inventory-total: #80b4ff;
+    --inventory-first: #63d2c6;
+    --inventory-second: #ffae7d;
+    --inventory-optimum: #c6a3ff;
+}
+
+.inventory-header nav ul {
+    margin: 0;
+    padding-inline-start: 1.5rem;
+    list-style: disc;
+}
+
+.inventory-header nav a {
+    color: var(--inventory-total);
+    text-decoration: underline;
+    text-underline-offset: .22em;
+}
+
+.inventory-card {
+    margin-top: 1.5rem;
+    padding: clamp(.8rem, 2vw, 1.5rem);
+    border: 1px solid var(--border-color);
+    border-radius: 1rem;
+    background: var(--card-bg);
+    scroll-margin-top: 1rem;
+}
+
+.inventory-card h2 { margin-top: 0; }
+
+.inventory-inputs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: .8rem;
+    margin: 1.2rem 0;
+}
+
+.inventory-inputs label {
+    display: flex;
+    flex-direction: column;
+    font-weight: 600;
+}
+
+.inventory-inputs small {
+    color: var(--text-muted);
+    font-weight: normal;
+    margin-bottom: .35rem;
+}
+
+.inventory-inputs input {
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: auto;
+    padding: .5rem .65rem;
+    border: 1px solid var(--border-color);
+    border-radius: .45rem;
+    background: var(--bg-color);
+    color: inherit;
+    font: inherit;
+}
+
+.inventory-error {
+    border-inline-start: 3px solid var(--inventory-second);
+    padding: .5rem .75rem;
+}
+
+.inventory-results {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: .75rem;
+    margin: 0 0 1rem;
+}
+
+.inventory-results div {
+    padding: .7rem .9rem;
+    background: var(--bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: .6rem;
+}
+
+.inventory-results dt { font-size: .85rem; }
+.inventory-results dd {
+    margin: 0;
+    font-size: 1.22rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.inventory-chart {
+    background: var(--bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: .65rem;
+}
+
+.inventory-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem 1rem;
+    padding: .7rem .8rem;
+    margin: 0;
+    border-bottom: 1px solid var(--border-color);
+    list-style: none;
+    font-size: .8rem;
+}
+
+.inventory-series-0 { --series-color: var(--inventory-total); }
+.inventory-series-1 { --series-color: var(--inventory-first); }
+.inventory-series-2 { --series-color: var(--inventory-second); }
+.inventory-series-3 { --series-color: var(--inventory-optimum); }
+
+.inventory-legend li::before {
+    content: '';
+    display: inline-block;
+    width: 1rem;
+    margin-inline-end: .35rem;
+    border-top: 3px solid var(--series-color);
+    vertical-align: middle;
+}
+
+.inventory-legend li:not(:first-child)::before { border-top-style: dashed; }
+
+.inventory-chart svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    cursor: crosshair;
+    touch-action: pan-y;
+}
+
+.inventory-chart svg text { fill: currentColor; font: 14px system-ui, sans-serif; }
+.inventory-grid { stroke: currentColor; opacity: .15; stroke-dasharray: 3 4; }
+.inventory-series { fill: none; stroke: var(--series-color); stroke-width: 3; }
+.inventory-series-1.inventory-series,
+.inventory-series-2.inventory-series { stroke-width: 2; stroke-dasharray: 7 5; }
+.inventory-optimal-guide { stroke: var(--inventory-optimum); stroke-dasharray: 4 4; }
+.inventory-optimal { fill: var(--inventory-optimum); }
+.inventory-guide { stroke: var(--inventory-total); opacity: .45; }
+.inventory-marker { fill: var(--bg-color); stroke: var(--inventory-total); stroke-width: 3; }
+
+.inventory-control {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .55rem 1rem;
+    padding: .7rem .9rem;
+    border-top: 1px solid var(--border-color);
+}
+
+.inventory-control label { flex: 1 1 13rem; min-width: 0; }
+.inventory-control output { margin-inline-start: .45rem; font-weight: 650; }
+.inventory-control input { display: block; width: 100%; margin: .35rem 0 .15rem; accent-color: var(--inventory-total); }
+.inventory-control button { padding: .35rem .7rem; margin: 0; }
+
+@media (max-width: 480px) {
+    .inventory-chart svg text { font-size: 18px; }
+}

@@ -1,0 +1,87 @@
+---
+layout: default
+title: Inventory Theory
+permalink: /inventory-theory/
+---
+
+<link rel="stylesheet" href="{{ '/assets/inventory-theory.css' | relative_url }}">
+<div class="inventory-page">
+    <header class="inventory-header">
+        <h1>Inventory Theory</h1>
+            <ul>
+                <li><a href="#eoq">EOQ (Economic Order Quantity)</a></li>
+                <li><a href="#newsvendor">Newsvendor</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <section class="inventory-card" id="eoq" data-inventory="eoq" aria-labelledby="eoq-title">
+        <header>
+            <h2 id="eoq-title">Economic Order Quantity (EOQ)</h2>
+            <p>Choose a batch size for recurring demand. The model assumes steady annual demand,
+                instant replenishment, no shortages, and a constant unit purchase cost.</p>
+            <p>\(C(Q)=Dc+\dfrac{DS}{Q}+\dfrac{hQ}{2}\), &nbsp; \(Q^*=\sqrt{\dfrac{2DS}{h}}\)</p>
+        </header>
+        <div class="inventory-inputs">
+            <label>Annual demand <small>Units per year, \(D\)</small>
+                <input name="demand" type="number" min="0" step="any" value="12000" required>
+            </label>
+            <label>Ordering cost <small>Cost per order, \(S\)</small>
+                <input name="ordering" type="number" min="0" step="any" value="75" required>
+            </label>
+            <label>Holding cost <small>Cost per unit per year, \(h\)</small>
+                <input name="holding" type="number" min="0" step="any" value="3" required>
+            </label>
+            <label>Purchase cost <small>Cost per unit, \(c\)</small>
+                <input name="purchase" type="number" min="0" step="any" value="0" required>
+            </label>
+        </div>
+        <div data-calculator></div>
+    </section>
+
+    <section class="inventory-card" id="newsvendor" data-inventory="newsvendor" aria-labelledby="newsvendor-title">
+        <header>
+            <h2 id="newsvendor-title">Newsvendor Model</h2>
+            <p>Place one order before uncertain demand is known. Demand follows a normal distribution
+                with negative draws treated as zero. Leftover units incur an overage cost and unmet
+                units incur an underage cost.</p>
+            <p>\(C(Q)=c_o\,\mathbb{E}[(Q-D)^+]+c_u\,\mathbb{E}[(D-Q)^+]\), &nbsp;
+                \(Q^*=\max\{0,\mu+\sigma\Phi^{-1}(c_u/(c_u+c_o))\}\)</p>
+        </header>
+        <div class="inventory-inputs">
+            <label>Demand mean <small>Units per period, \(\mu\)</small>
+                <input name="mean" type="number" min="0" step="any" value="100" required>
+            </label>
+            <label>Demand standard deviation <small>Units per period, \(\sigma\)</small>
+                <input name="deviation" type="number" min="0" step="any" value="20" required>
+            </label>
+            <label>Overage cost <small>Cost per leftover unit, \(c_o\)</small>
+                <input name="overage" type="number" min="0" step="any" value="4" required>
+            </label>
+            <label>Underage cost <small>Cost per unmet unit, \(c_u\)</small>
+                <input name="underage" type="number" min="0" step="any" value="12" required>
+            </label>
+        </div>
+        <div data-calculator></div>
+    </section>
+</div>
+
+<template id="inventory-calculator">
+    <p class="inventory-error" role="alert" hidden></p>
+    <div class="inventory-analysis">
+        <dl class="inventory-results" aria-live="polite">
+            <div><dt data-cost-label></dt><dd data-current></dd></div>
+            <div><dt>Minimum total cost</dt><dd data-minimum></dd></div>
+            <div><dt>Optimal order quantity</dt><dd data-optimum></dd></div>
+        </dl>
+        <div class="inventory-chart">
+            <ul class="inventory-legend" aria-label="Chart legend"></ul>
+            <svg viewBox="0 0 720 345" role="img" aria-label="Total cost and cost components by order quantity"></svg>
+            <div class="inventory-control">
+                <label>Order quantity <output></output><input type="range" step="any"></label>
+                <button type="button">Jump to optimum</button>
+            </div>
+        </div>
+    </div>
+</template>
+<script type="module" src="{{ '/assets/inventory-theory.js' | relative_url }}"></script>

@@ -262,6 +262,10 @@ a:hover {
   text-align: left;
 }
 
+.manual-modeling-header p {
+  color: var(--text-muted);
+}
+
 
 /* 默认浅色模式下的按钮 */
 button {
@@ -897,7 +901,6 @@ tr:last-child {
 
 /* 主容器 */
 .simplex-main-container {
-  max-width: 1000px;
   margin: 10px auto; /* 外边距 */
   padding: 0 20px; // 内边距
   display: flex;
@@ -1295,9 +1298,15 @@ div#container_tableaux { // 这个#是针对id，点 . 是针对 class 的
 }
 
 .main-body:has(#calculator),
-.simplex-main-container:has(#calculator) {
-  max-width: 1320px;
-  margin-inline: 0;
+.simplex-main-container:has(#calculator) { /* 只有当它里面包含 #calculator 时，才会应用下面设置 */
+  max-width: 1000px;
+  margin-inline: auto;
+}
+
+@media (width > 768px) {
+  .layout-full-width:has(#calculator) {
+    column-gap: 24px;
+  }
 }
 
 /* 移动端适配 */

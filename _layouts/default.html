@@ -40,10 +40,10 @@
 </main>
 
 {%- include footer.html -%}
-{% unless page.url == '/' %}
+{% if page.url == '/manual-modeling/' %}
 <script src="{{ '/assets/solver.js' | relative_url }}"></script>
 <script src="{{ '/assets/simplex.js' | relative_url }}"></script>
-{% endunless %}
+{% endif %}
 
 <script type="text/javascript">
     function googleTranslateElementInit() {
