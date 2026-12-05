@@ -134,7 +134,7 @@ export default {
         if (contentType !== 'application/json') {
             return error(415, 'Send the conversation as JSON.');
         }
-        if (!env.DEEPSEEK_API_KEY) {
+        if (!env.GEMINI_API_KEY) {
             return error(503, 'The AI modeling service has not been configured.');
         }
 
@@ -144,17 +144,22 @@ export default {
         }
 
         try {
-            const upstream = await fetch('https://api.deepseek.com/chat/completions', {
+            const upstream = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent', {
                 method: 'POST',
                 headers: {
-                    Authorization: 'Bearer ' + env.DEEPSEEK_API_KEY,
+                    'x-goog-api-key': env.GEMINI_API_KEY,
                     'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({
-                    model: 'deepseek-flash',
-                    thinking: { type: 'disabled' },
-                    messages: [{ role: 'system', content: instructions + '\n\n' + solverInstructions }, ...messages],
-                    max_tokens: 4500
+                    systemInstruction: { parts: [{ text: instructions + '\n\n' + solverInstructions }] },
+                    contents: messages.map(({ role, content }) => ({
+                        role: role === 'assistant' ? 'model' : 'user',
+                        parts: [{ text: content }]
+                    })),
+                    generationConfig: {
+                        maxOutputTokens: 4500,
+                        thinkingConfig: { thinkingLevel: 'LOW' }
+                    }
                 }),
                 signal: AbortSignal.timeout(35000)
             });
@@ -162,15 +167,16 @@ export default {
                 return error(429, 'The AI service has reached a rate limit. Please try again later.');
             }
             if (!upstream.ok) {
-                console.error('DeepSeek API status:', upstream.status);
+                console.error('Gemini API status:', upstream.status);
                 return error(502, 'The AI provider is unavailable. Please try again later.');
             }
 
             const result = await upstream.json();
-            const choice = result?.choices?.[0];
-            const content = choice?.message?.content;
-            const reply = typeof content === 'string' ? content.trim() : '';
-            if (result?.error || choice?.finish_reason !== 'stop' || !reply || reply.length > 32100) {
+            const candidate = result?.candidates?.[0];
+            const parts = candidate?.content?.parts ?? [];
+            const reply = parts.filter(part => !part?.thought && typeof part?.text === 'string')
+                .map(part => part.text).join('').trim();
+            if (result?.error || candidate?.finishReason !== 'STOP' || !reply || reply.length > 32100) {
                 return error(502, 'The AI returned an incomplete response. Try asking for a shorter model.');
             }
             const modelReply = extractSolverModel(reply);
