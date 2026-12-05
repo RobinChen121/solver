@@ -46,11 +46,10 @@ function writeExpression(terms, constant, zeroVariable) {
 
 function normalizeRow(row) {
     return row
-        // Ignore a separate trailing constraint label, while keeping the equation itself.
-        .replace(/(?:&|\\q?quad\b)\s*\\text\s*\{\s*(?:[\p{Script=Han}]{1,16}约束|[A-Za-z ]{1,32} constraints?)\s*\}\s*[.,;]?\s*$/iu, '')
         .replaceAll('&', '')
         .replace(/\\(?:quad|qquad|displaystyle|textstyle)(?![A-Za-z])|\\[,;!: ]|~/g, ' ')
         .replace(/\\(?:notag|nonumber)(?![A-Za-z])/g, '')
+        .replace(/\\(?:left|right)(?![A-Za-z])/g, '')
         .replace(/^\s*\\(?:text|mathrm|operatorname)\s*\{\s*(max|min)(?:imize)?\s*:?\s*\}/i,
             (_, direction) => '\\' + direction.toLowerCase() + ' ')
         .replace(/^\s*\\(?:text|mathrm|operatorname)\s*\{\s*(?:s\.?\s*t\.?|subject\s+to|约束条件|约束)\s*[:：]?\s*\}\s*[:：]?/i, '')
@@ -67,6 +66,40 @@ function normalizeRow(row) {
         .replace(/\s/g, '')
         .replace(/−/g, '-')
         .replace(/[.,;]$/, '');
+}
+
+function finiteRange(first, last) {
+    const start = Number(first);
+    const end = Number(last);
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || end < start || end - start > 1000) unsupported();
+    return Array.from({ length: end - start + 1 }, (_, index) => start + index);
+}
+
+function expandIndexedExpression(body, symbol, first, last) {
+    const indexPattern = new RegExp('_(?:\\{' + symbol + '([+-]\\d+)?\\}|' + symbol + '(?![A-Za-z0-9]))', 'g');
+    if (!body.match(indexPattern)) unsupported();
+    return finiteRange(first, last).map(index => body.replace(indexPattern, (_, offset) => {
+        const shift = Number(offset ?? 0);
+        const expandedIndex = index + shift;
+        if (!Number.isSafeInteger(shift) || !Number.isSafeInteger(expandedIndex) || expandedIndex < 0) unsupported();
+        return '_' + expandedIndex;
+    }));
+}
+
+function expandIndexedRow(row) {
+    const range = row.match(/^(.+?)[,;]?(?:\\forall)?([a-z])(?:=([0-9]+),…,([0-9]+)|∈\{([0-9]+),…,([0-9]+)\})$/);
+    if (!range) return [row];
+    const [, body, symbol, first, last, setFirst, setLast] = range;
+    return expandIndexedExpression(body, symbol, first ?? setFirst, last ?? setLast);
+}
+
+function readObjective(expression) {
+    const sum = expression.match(/^\\sum_\{([a-z])=([0-9]+)\}\^(?:\{([0-9]+)\}|([0-9]+))\((.+)\)$/);
+    if (!sum) return readExpression(expression);
+
+    const [, symbol, first, bracedLast, last, body] = sum;
+    const expanded = expandIndexedExpression(body, symbol, first, bracedLast ?? last);
+    return readExpression(expanded.map(term => /^[+-]/.test(term) ? term : '+' + term).join(''));
 }
 
 function splitClauses(row) {
@@ -87,11 +120,7 @@ function readVariableList(expression) {
     const expanded = expression.replace(
         /(^|,)([A-Za-z][0-9]*(?:_[A-Z][0-9]*|_[0-9]+)*)_(0|[1-9][0-9]*),…,\2_(0|[1-9][0-9]*)(?=,|$)/g,
         (_, separator, prefix, first, last) => {
-            const start = Number(first);
-            const end = Number(last);
-            if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || end <= start || end - start > 1000) unsupported();
-            return separator + Array.from({ length: end - start + 1 }, (_, index) =>
-                prefix + '_' + (start + index)).join(',');
+            return separator + finiteRange(first, last).map(index => prefix + '_' + index).join(',');
         }
     );
     const names = expanded.split(',');
@@ -120,14 +149,14 @@ function convertAlignedModel(tex) {
         .map(normalizeRow).filter(Boolean);
     const objectiveRow = rows.shift()?.match(/^\\?(max|min)(?:[A-Za-z](?:_[0-9]+)*=)?(.+)$/);
     if (!objectiveRow) unsupported();
-    const objective = readExpression(objectiveRow[2]);
+    const objective = readObjective(objectiveRow[2]);
     const names = new Set(objective.terms.keys());
     const knownDomains = new Set();
     const integers = new Set();
     const binaries = new Set();
     const constraints = [];
 
-    for (const row of rows.flatMap(splitClauses)) {
+    for (const row of rows.flatMap(expandIndexedRow).flatMap(splitClauses)) {
         const domain = row.match(/^(.+)∈(R|Z|R_\+|Z_\+|\{0,1\})$/);
         if (domain) {
             for (const name of readVariableList(domain[1])) {

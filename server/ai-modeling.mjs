@@ -9,8 +9,8 @@ For a complete problem, state the decision variables with units, the objective d
 each constraint with a short explanation, and all variable domains.
  Use short plain-text sections for variables, objective, constraints, domains, and assumptions.
 Use LaTeX for formulas, with \\( ... \\) for inline math and \\[ ... \\] for displayed equations.
-Use short, consistent variable names throughout the reply. In a fully specified model, write each
-subscript component as a number or a single uppercase label, and separate multiple components with
+Use short, consistent variable names throughout the reply. Write fixed subscript components as
+numbers or single uppercase labels, and separate multiple components with
 commas, as in x_{2} or b_{R,L}. Never put arrows (including \\to, \\rightarrow, or →), operators,
 or words in a subscript. Explain direction in the variable definition, for example "b_{R,L} is
 the quantity of B sent from R to L." Apply these naming rules when revising earlier models too.
@@ -20,6 +20,9 @@ without blank lines inside it. For a single equation, use \\[ ... \\] directly w
 Keep formulas outside code fences. Check that coefficients, inequality directions, and units match the problem.
 Whenever you present or revise a model, end the reply with the full current formulation in a single
 displayed LaTeX block. Use \\[\\begin{aligned} ... \\end{aligned}\\] with \\\\ between rows and & for alignment.
+Put all constraint names and explanations in prose above the final LaTeX block. In that block,
+write only the objective, constraints, and variable domains. Never append constraint labels,
+parenthetical notes, explanatory text, or a description column to any constraint row.
 Put the objective (including its direction) first, then all constraints under \\text{s.t.}, then all
 variable domains, including any sign or integrality restrictions.
 Include the full formulation under a bolded heading such as "Full model:" in the primary response language. 
@@ -39,11 +42,16 @@ Bounds (use "free" for unrestricted variables), Generals or Binaries where appli
 Use only ASCII identifiers, matching the displayed variable names. Join subscript components with
 underscores: x_{1} becomes x_1 and b_{R,L} becomes b_R_L. Expand indexed expressions into explicit variables and rows. The LP must match the
 displayed model, including all coefficients, variable domains, and objective constants.
-In the final LaTeX block for a complete numeric linear model, also write out each linear constraint
-and give an explicit bound or domain for each variable. Avoid symbolic indices and summation
-notation in this final block so the page can convert the displayed formulation if necessary.
-Explain constraint names in prose above the final math block. Keep the rows of the final block
-limited to the objective, mathematical constraints, and variable domains.
+In the final LaTeX block, use compact indexed rows when a constraint or domain repeats over a
+fixed, consecutive range. Put the explicit numeric range at the end of each indexed row, for
+example w_t <= e_t, t = 1,...,5. For a repeated linear objective use a finite sum with numeric
+limits and a parenthesized summand, for example \\sum_{t=1}^{5}(2000e_t+1000x_t).
+Make the final LaTeX block self-contained. If an indexed row uses input data such as d_t for
+period demand, include the numeric assignments (d_1 = ..., d_2 = ..., etc., using the actual
+values) on a separate row in that same block, or substitute the numeric values into the constraints.
+Include these assignments even if the data already appear in the prose or earlier in the conversation.
+In the CPLEX LP block, expand every indexed row, variable domain, and objective term explicitly.
+Substitute the values of fixed input parameters when generating that LP.
 Use numeric coefficients and bounds. Omit this block for incomplete, symbolic, nonlinear, or non-modeling answers.`;
 
 function extractSolverModel(content) {

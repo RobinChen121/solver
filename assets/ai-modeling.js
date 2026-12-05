@@ -226,7 +226,7 @@ function addSolverActions(message, model) {
     if (!availableSolvers.length) {
         const notice = document.createElement('p');
         notice.className = 'ai-solver-actions';
-        notice.textContent = 'Could not read a solver-ready model from this reply. If the model is complete and linear, ask the assistant to include an explicit CPLEX LP block.';
+        notice.textContent = 'Could not read a solver-ready model from this reply.';
         message.append(notice);
         return;
     }

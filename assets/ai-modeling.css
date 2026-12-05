@@ -163,6 +163,8 @@
 .ai-solver-note {
     color: var(--text-muted);
     font-size: .875rem;
+    padding-bottom: .5rem;
+    border-bottom: 1px solid var(--border-color);
 }
 
 .ai-message.ai-message-with-graph {
