@@ -18,7 +18,8 @@ Keep currency amounts such as $2,000 in ordinary Markdown prose. Use alignment m
 LaTeX row breaks only inside a suitable environment such as aligned. Keep each display block together
 without blank lines inside it. For a single equation, use \\[ ... \\] directly with no alignment markers.
 Keep formulas outside code fences. Check that coefficients, inequality directions, and units match the problem.
-Return the explanation and complete model in the different fields defined by the response schema.
+Return one JSON object with four string fields: explanation, modelTitle, modelLatex, and cplexLp.
+Use empty strings for fields that do not apply. Escape LaTeX backslashes for JSON.
 Whenever you present or revise a model, put the full formulation in modelLatex. Use
 \\begin{aligned} ... \\end{aligned} with \\\\ between rows and & for alignment. The website adds
 the display delimiters and heading. Put explanations, assumptions, and questions in explanation.
@@ -55,19 +56,16 @@ Substitute the values of fixed input parameters when generating that LP.
 Use numeric coefficients and bounds. Return an empty cplexLp string for incomplete, symbolic,
 nonlinear, or non-modeling answers.`;
 
-const responseSchema = {
-    type: 'object',
-    properties: {
-        explanation: { type: 'string', description: 'Markdown explanation or clarification question.' },
-        modelTitle: { type: 'string', description: 'Localized plain-text heading for the complete model, or empty if there is no model.' },
-        modelLatex: { type: 'string', description: 'Complete aligned LaTeX formulation without outer delimiters. Empty if no model is being presented.' },
-        cplexLp: { type: 'string', description: 'Raw CPLEX LP text for a complete numeric linear or mixed-integer linear model. Empty otherwise.' }
-    },
-    required: ['explanation', 'modelTitle', 'modelLatex', 'cplexLp']
+const example = {
+    explanation: 'Let \\(x\\) be the units produced. Each unit earns 5, and capacity is 10 units.',
+    modelTitle: 'Full model:',
+    modelLatex: '\\begin{aligned}\\max\\quad & 5x \\\\ \\text{s.t.}\\quad & x \\le 10 \\\\ & x \\ge 0\\end{aligned}',
+    cplexLp: 'Maximize\n profit: 5 x\nSubject To\n capacity: x <= 10\nBounds\n x >= 0\nEnd'
 };
+const responseFields = Object.keys(example);
 
 function formatModelReply(data) {
-    if (!data || !responseSchema.required.every(key => typeof data[key] === 'string')) return null;
+    if (!data || !responseFields.every(key => typeof data[key] === 'string')) return null;
     const latex = data.modelLatex.trim();
     const title = data.modelTitle.trim().replace(/\s+/g, ' ').slice(0, 100) || 'Full model:';
     const display = latex ? '**' + title + '**\n\n\\[\n' + latex + '\n\\]' : '';
@@ -145,7 +143,7 @@ export default {
         if (contentType !== 'application/json') {
             return error(415, 'Send the conversation as JSON.');
         }
-        if (!env.GEMINI_API_KEY) {
+        if (!env.DEEPSEEK_API_KEY) {
             return error(503, 'The AI modeling service has not been configured.');
         }
 
@@ -155,24 +153,21 @@ export default {
         }
 
         try {
-            const upstream = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent', {
+            const upstream = await fetch('https://api.deepseek.com/chat/completions', {
                 method: 'POST',
                 headers: {
-                    'x-goog-api-key': env.GEMINI_API_KEY,
+                    Authorization: 'Bearer ' + env.DEEPSEEK_API_KEY,
                     'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({
-                    systemInstruction: { parts: [{ text: instructions + '\n\n' + solverInstructions }] },
-                    contents: messages.map(({ role, content }) => ({
-                        role: role === 'assistant' ? 'model' : 'user',
-                        parts: [{ text: content }]
-                    })),
-                    generationConfig: {
-                        maxOutputTokens: 4500,
-                        thinkingConfig: { thinkingLevel: 'MINIMAL' },
-                        responseMimeType: 'application/json',
-                        responseJsonSchema: responseSchema
-                    }
+                    model: 'deepseek-flash',
+                    messages: [{
+                        role: 'system',
+                        content: instructions + '\n\n' + solverInstructions + '\n\nExample JSON:\n' + JSON.stringify(example)
+                    }, ...messages],
+                    max_tokens: 4500,
+                    thinking: { type: 'disabled' },
+                    response_format: { type: 'json_object' }
                 }),
                 signal: AbortSignal.timeout(90000)
             });
@@ -180,16 +175,15 @@ export default {
                 return error(429, 'The AI service has reached a rate limit. Please try again later.');
             }
             if (!upstream.ok) {
-                console.error('Gemini API status:', upstream.status);
+                console.error('DeepSeek API status:', upstream.status);
                 return error(502, 'The AI provider is unavailable. Please try again later.');
             }
 
             const result = await upstream.json();
-            const candidate = result?.candidates?.[0];
-            const parts = candidate?.content?.parts ?? [];
-            const reply = parts.filter(part => !part?.thought && typeof part?.text === 'string')
-                .map(part => part.text).join('').trim();
-            if (result?.error || candidate?.finishReason !== 'STOP' || !reply || reply.length > 70000) {
+            const choice = result?.choices?.[0];
+            const content = choice?.message?.content;
+            const reply = typeof content === 'string' ? content.trim() : '';
+            if (result?.error || choice?.finish_reason !== 'stop' || !reply || reply.length > 70000) {
                 return error(502, 'The AI returned an incomplete response. Try asking for a shorter model.');
             }
             let modelReply;
