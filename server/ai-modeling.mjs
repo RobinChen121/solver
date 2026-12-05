@@ -155,7 +155,7 @@ export default {
         }
 
         try {
-            const upstream = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent', {
+            const upstream = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent', {
                 method: 'POST',
                 headers: {
                     'x-goog-api-key': env.GEMINI_API_KEY,
@@ -169,12 +169,12 @@ export default {
                     })),
                     generationConfig: {
                         maxOutputTokens: 4500,
-                        thinkingConfig: { thinkingLevel: 'LOW' },
+                        thinkingConfig: { thinkingLevel: 'MINIMAL' },
                         responseMimeType: 'application/json',
                         responseJsonSchema: responseSchema
                     }
                 }),
-                signal: AbortSignal.timeout(35000)
+                signal: AbortSignal.timeout(90000)
             });
             if (upstream.status === 429) {
                 return error(429, 'The AI service has reached a rate limit. Please try again later.');

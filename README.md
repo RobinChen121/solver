@@ -19,7 +19,7 @@ An online solver including Simplex and graphic method to solve some simple linea
 
 Open **AI Modeling** in the sidebar to describe an optimization problem and refine the model in conversation. The assistant returns the decision variables, objective, constraints, variable domains, and any assumptions. The page sends recent conversation turns to the AI service.
 
-The site calls a Cloudflare Worker, which forwards the conversation to the Gemini Developer API using `gemini-3.8-flash` with low thinking. Replies use the language of the problem statement. The Gemini API key stays in the Worker.
+The site calls a Cloudflare Worker, which forwards the conversation to the Gemini Developer API using `gemini-3.5-flash` with minimal thinking. Replies use the language of the problem statement. The Gemini API key stays in the Worker.
 
 For complete numeric linear or mixed-integer linear models, the page can convert the final aligned LaTeX formulation to CPLEX LP. It uses the Worker-provided LP when the displayed notation cannot be converted. Click **Solve with HiGHS** under the reply to run the LP in a browser worker and see its status, objective value, and decision variable values. The browser downloads the pinned HiGHS JavaScript and WebAssembly runtime on demand.
 

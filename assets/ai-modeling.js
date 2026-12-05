@@ -309,7 +309,7 @@ form.addEventListener('submit', async event => {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ messages }),
-            signal: AbortSignal.timeout(45000)
+            signal: AbortSignal.timeout(100000)
         });
         const result = await response.json().catch(() => null);
         if (!response.ok || typeof result?.reply !== 'string') {
