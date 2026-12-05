@@ -34,9 +34,8 @@ Milestones for this online solver:
 - 2026/04/24: provide some linear programming examples for users to select and define the CSS for Modal and Alert.
 - 2026/04/25: revise the memory leakage issue when using WASM from C++.
 - 2026/07/30: add a sidebar for switching between different solvers/modelling approaches in the future.
-- 2026/12/04: add an AI-powered optimization modeling feature backed by Cloudflare Workers and the DeepSeek API. It formulates and solves linear programming (LP), mixed-integer programming (MIP), and general optimization problems using the open-source HiGHS solver, a standard textbook simplex method, and an entry-level industrial solver.
-- 2026/12/05: replace the DeepSeek API with the Gemini API (free version) since the former sometimes does not work properly especially for mobile browsers.
----
+- 2026/12/04: add an AI-powered optimization modeling feature backed by Cloudflare Workers and the DeepSeek API (It performs better than the Gemini Flash). It formulates and solves linear programming (LP), mixed-integer programming (MIP), and general optimization problems using the open-source HiGHS solver, a standard textbook simplex method, and an entry-level industrial solver.---
+
 # Textbook solver
 
 This is a linear programming solver based on classical methods in some text books (e.g., Bertsimas, D. and Tsitsiklis, J.N., 1997. Introduction to linear optimization. Belmont, MA: Athena scientific.), without the advanced optimization and acceleration techniques found in commercial/industrial solvers.
