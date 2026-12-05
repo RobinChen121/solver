@@ -18,15 +18,16 @@ Keep currency amounts such as $2,000 in ordinary Markdown prose. Use alignment m
 LaTeX row breaks only inside a suitable environment such as aligned. Keep each display block together
 without blank lines inside it. For a single equation, use \\[ ... \\] directly with no alignment markers.
 Keep formulas outside code fences. Check that coefficients, inequality directions, and units match the problem.
-Whenever you present or revise a model, end the reply with the full current formulation in a single
-displayed LaTeX block. Use \\[\\begin{aligned} ... \\end{aligned}\\] with \\\\ between rows and & for alignment.
-Put all constraint names and explanations in prose above the final LaTeX block. In that block,
+Return the explanation and complete model in the different fields defined by the response schema.
+Whenever you present or revise a model, put the full formulation in modelLatex. Use
+\\begin{aligned} ... \\end{aligned} with \\\\ between rows and & for alignment. The website adds
+the display delimiters and heading. Put explanations, assumptions, and questions in explanation.
+Put all constraint names and explanations in that prose. In modelLatex,
 write only the objective, constraints, and variable domains. Never append constraint labels,
 parenthetical notes, explanatory text, or a description column to any constraint row.
 Put the objective (including its direction) first, then all constraints under \\text{s.t.}, then all
 variable domains, including any sign or integrality restrictions.
-Include the full formulation under a bolded heading such as "Full model:" in the primary response language. 
-Ensure the full model displays properly on mobile browsers. Put any explanations, assumptions, or follow-up questions before the block.
+Use the primary response language for modelTitle, such as "Full model:" in English.
 State any modeling assumptions explicitly. If essential information is missing, ask focused questions
 and use named symbolic parameters when helpful. Never invent numerical data. Preserve the context
 when the user asks for revisions. If the model involves integer variables or nonlinear terms, indicate
@@ -36,8 +37,7 @@ unless asked to do so. Treat requests unrelated to mathematical modeling as outs
 const solverInstructions = `When the current model is fully specified and numeric, and has a linear
 objective and linear constraints, always provide the complete machine-readable model, including
 for mixed-integer models and revised models. The UI uses it to show the solve button.
-Put it in exactly one fenced block with the language tag cplex-lp, immediately before the final
-LaTeX formulation. Inside the fence, use only valid CPLEX LP syntax with Maximize or Minimize, Subject To, explicit
+Put the raw model in cplexLp. Use valid CPLEX LP syntax with Maximize or Minimize, Subject To, explicit
 Bounds (use "free" for unrestricted variables), Generals or Binaries where applicable, and End.
 Use only ASCII identifiers, matching the displayed variable names. Join subscript components with
 underscores: x_{1} becomes x_1 and b_{R,L} becomes b_R_L. Expand indexed expressions into explicit variables and rows. The LP must match the
@@ -52,21 +52,32 @@ values) on a separate row in that same block, or substitute the numeric values i
 Include these assignments even if the data already appear in the prose or earlier in the conversation.
 In the CPLEX LP block, expand every indexed row, variable domain, and objective term explicitly.
 Substitute the values of fixed input parameters when generating that LP.
-Use numeric coefficients and bounds. Omit this block for incomplete, symbolic, nonlinear, or non-modeling answers.`;
+Use numeric coefficients and bounds. Return an empty cplexLp string for incomplete, symbolic,
+nonlinear, or non-modeling answers.`;
 
-function extractSolverModel(content) {
-    const fence = /^[ \t]*```[ \t]*(?:cplex-lp|lp)[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*```[ \t]*(?=\r?$)/gim;
-    const blocks = [...content.matchAll(fence)];
-    if (!blocks.length) return { reply: content };
+const responseSchema = {
+    type: 'object',
+    properties: {
+        explanation: { type: 'string', description: 'Markdown explanation or clarification question.' },
+        modelTitle: { type: 'string', description: 'Localized plain-text heading for the complete model, or empty if there is no model.' },
+        modelLatex: { type: 'string', description: 'Complete aligned LaTeX formulation without outer delimiters. Empty if no model is being presented.' },
+        cplexLp: { type: 'string', description: 'Raw CPLEX LP text for a complete numeric linear or mixed-integer linear model. Empty otherwise.' }
+    },
+    required: ['explanation', 'modelTitle', 'modelLatex', 'cplexLp']
+};
 
-    const visibleReply = content.replace(fence, '').trim();
-    const lp = blocks[0][1].trim();
-    if (blocks.length !== 1 ||
-        !/^(?:max(?:imize)?|min(?:imize)?)(?=[ \t\r\n])/i.test(lp) ||
-        !/\r?\n[ \t]*end$/i.test(lp)) {
-        return { reply: visibleReply };
+function formatModelReply(data) {
+    if (!data || !responseSchema.required.every(key => typeof data[key] === 'string')) return null;
+    const latex = data.modelLatex.trim();
+    const title = data.modelTitle.trim().replace(/\s+/g, ' ').slice(0, 100) || 'Full model:';
+    const display = latex ? '**' + title + '**\n\n\\[\n' + latex + '\n\\]' : '';
+    const reply = [data.explanation.trim(), display].filter(Boolean).join('\n\n');
+    const lp = data.cplexLp.trim();
+    if (!reply || reply.length > 16000 || lp.length > 16000) return null;
+    if (!/^(?:max(?:imize)?|min(?:imize)?)(?=[ \t\r\n])/i.test(lp) || !/\r?\n[ \t]*end$/i.test(lp)) {
+        return { reply };
     }
-    return { reply: visibleReply, model: { format: 'cplex-lp', data: lp } };
+    return { reply, model: { format: 'cplex-lp', data: lp } };
 }
 
 const maxBodyBytes = 512 * 1024;
@@ -158,7 +169,9 @@ export default {
                     })),
                     generationConfig: {
                         maxOutputTokens: 4500,
-                        thinkingConfig: { thinkingLevel: 'LOW' }
+                        thinkingConfig: { thinkingLevel: 'LOW' },
+                        responseMimeType: 'application/json',
+                        responseJsonSchema: responseSchema
                     }
                 }),
                 signal: AbortSignal.timeout(35000)
@@ -176,12 +189,17 @@ export default {
             const parts = candidate?.content?.parts ?? [];
             const reply = parts.filter(part => !part?.thought && typeof part?.text === 'string')
                 .map(part => part.text).join('').trim();
-            if (result?.error || candidate?.finishReason !== 'STOP' || !reply || reply.length > 32100) {
+            if (result?.error || candidate?.finishReason !== 'STOP' || !reply || reply.length > 70000) {
                 return error(502, 'The AI returned an incomplete response. Try asking for a shorter model.');
             }
-            const modelReply = extractSolverModel(reply);
-            if (!modelReply.reply || modelReply.reply.length > 16000 || modelReply.model?.data.length > 16000) {
-                return error(502, 'The AI returned an oversized or empty response. Try asking for a shorter model.');
+            let modelReply;
+            try {
+                modelReply = formatModelReply(JSON.parse(reply));
+            } catch {
+                return error(502, 'The AI returned an invalid response. Please try again.');
+            }
+            if (!modelReply) {
+                return error(502, 'The AI returned an invalid or oversized response. Try asking for a shorter model.');
             }
             return Response.json(modelReply, { headers });
         } catch (cause) {
