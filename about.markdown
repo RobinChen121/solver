@@ -36,6 +36,7 @@ Milestones for this online solver:
 - 2026/07/30: add a sidebar for switching between different solvers/modelling approaches in the future.
 - 2026/12/04: add an AI-powered optimization modeling feature backed by Cloudflare Workers and the DeepSeek API (It seems to perform better than the Gemini Flash). It formulates and solves linear programming (LP), mixed-integer programming (MIP), and general optimization problems using the open-source HiGHS solver, a standard textbook simplex method, and an entry-level industrial solver.---
 - 2026/12/05: Improve the 2D picture drawing with self-defined codes without using Desmos. The new drawing method is more flexible and can be used for other types of optimization problems in the future.
+
 # Textbook solver
 
 This is a linear programming solver based on classical methods in some text books (e.g., Bertsimas, D. and Tsitsiklis, J.N., 1997. Introduction to linear optimization. Belmont, MA: Athena scientific.), without the advanced optimization and acceleration techniques found in commercial/industrial solvers.
