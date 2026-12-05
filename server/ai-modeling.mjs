@@ -22,7 +22,8 @@ Whenever you present or revise a model, end the reply with the full current form
 displayed LaTeX block. Use \\[\\begin{aligned} ... \\end{aligned}\\] with \\\\ between rows and & for alignment.
 Put the objective (including its direction) first, then all constraints under \\text{s.t.}, then all
 variable domains, including any sign or integrality restrictions.
-Include the full formulation under a bolded heading such as "Full model:" in the primary response language. Put any explanations, assumptions, or follow-up questions before the block.
+Include the full formulation under a bolded heading such as "Full model:" in the primary response language. 
+Ensure the full model displays properly on mobile browsers. Put any explanations, assumptions, or follow-up questions before the block.
 State any modeling assumptions explicitly. If essential information is missing, ask focused questions
 and use named symbolic parameters when helpful. Never invent numerical data. Preserve the context
 when the user asks for revisions. If the model involves integer variables or nonlinear terms, indicate
