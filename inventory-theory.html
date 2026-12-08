@@ -4,6 +4,10 @@ title: Inventory Theory
 permalink: /inventory-theory/
 ---
 
+<!-- rel="stylesheet" 表示 引入 CSS 样式文件,
+Jekyll 在构建网站时会把 Liquid 表达式替换成实际路径。
+relative_url 会在路径前加上网站配置的 baseurl,
+竖线 | 是 Liquid 的过滤器符号，意思是把左边的值交给右边的过滤器处理 -->
 <link rel="stylesheet" href="{{ '/assets/inventory-theory.css' | relative_url }}">
 <div class="inventory-page">
     <header class="inventory-header">
@@ -11,58 +15,171 @@ permalink: /inventory-theory/
             <ul>
                 <li><a href="#eoq">EOQ (Economic Order Quantity)</a></li>
                 <li><a href="#newsvendor">Newsvendor</a></li>
+                <li><a href="#safety-stock">Safety Stock</a></li>
             </ul>
-        </nav>
     </header>
 
     <section class="inventory-card" id="eoq" data-inventory="eoq" aria-labelledby="eoq-title">
         <header>
-            <h2 id="eoq-title">Economic Order Quantity (EOQ)</h2>
-            <p>Choose a batch size for recurring demand. The model assumes steady annual demand,
-                instant replenishment, no shortages, and a constant unit purchase cost.</p>
-            <p>\(C(Q)=Dc+\dfrac{DS}{Q}+\dfrac{hQ}{2}\), &nbsp; \(Q^*=\sqrt{\dfrac{2DS}{h}}\)</p>
+            <h2 id="eoq-title">EOQ (Economic Order Quantity)</h2>
+            <p>Choose a batch size for recurring demand. The model assumes:
+                instant replenishment, no shortages, and:</p>
+            <ul>
+            <li>constant demand \(D\),</li>
+                <li>constant fixed ordering/production cost \(K\),</li>
+            <li>constant unit holding cost \(h\),</li>
+            <li>constant unit variable ordering/production cost \(c\).</li>
+            </ul>
+            <p>The total cost function \(C(Q)\) is:</p>
+            <p>\[C(Q)=Dc+\frac{DK}{Q}+\frac{hQ}{2}\]</p>
+            <p>The optimal ordering quantity is:</p>
+            <p>\[Q^*=\sqrt{\frac{2DK}{h}}\]</p>
         </header>
+        <h3> EOQ Computation:</h3>
         <div class="inventory-inputs">
-            <label>Annual demand <small>Units per year, \(D\)</small>
+            <label>Periodic demand <small>Units per period, \(D\)</small>
                 <input name="demand" type="number" min="0" step="any" value="12000" required>
             </label>
-            <label>Ordering cost <small>Cost per order, \(S\)</small>
+            <label>Fixed ordering cost<small>Cost per order, \(K\)</small>
                 <input name="ordering" type="number" min="0" step="any" value="75" required>
             </label>
-            <label>Holding cost <small>Cost per unit per year, \(h\)</small>
+            <label>Unit holding cost<small> per unit per period, \(h\)</small>
                 <input name="holding" type="number" min="0" step="any" value="3" required>
             </label>
-            <label>Purchase cost <small>Cost per unit, \(c\)</small>
+            <label>Unit variable ordering cost <small>Cost per unit, \(c\)</small>
                 <input name="purchase" type="number" min="0" step="any" value="0" required>
             </label>
         </div>
-        <div data-calculator></div>
+        <div data-calculator></div> <!-- 这个 div 元素是一个占位符，JavaScript 会在这里插入计算器组件 -->
     </section>
 
     <section class="inventory-card" id="newsvendor" data-inventory="newsvendor" aria-labelledby="newsvendor-title">
         <header>
             <h2 id="newsvendor-title">Newsvendor Model</h2>
-            <p>Place one order before uncertain demand is known. Demand follows a normal distribution
-                with negative draws treated as zero. Leftover units incur an overage cost and unmet
-                units incur an underage cost.</p>
-            <p>\(C(Q)=c_o\,\mathbb{E}[(Q-D)^+]+c_u\,\mathbb{E}[(D-Q)^+]\), &nbsp;
-                \(Q^*=\max\{0,\mu+\sigma\Phi^{-1}(c_u/(c_u+c_o))\}\)</p>
+            <p>Place one order before demand is known. Leftover units incur an overage cost \(c_o\),
+                and unmet units incur an underage cost \(c_u\).</p>
+            <p>The total cost function \(C(Q)\) is:</p>
+            <p>\[C(Q)=c_o\,\mathbb{E}[(Q-D)^+]+c_u\,\mathbb{E}[(D-Q)^+]\].</p>
+            <p>The optimal ordering quantity is:</p>
+            <p>\[Q^*=\min\left\{q\ge0:F_D(q)\ge\frac{c_u}{c_u+c_o}\right\}\].</p>
+            <p>\(F_D\) is the demand distribution’s cumulative distribution function. Order quantities
+                are whole units for discrete distributions. For the normal distribution, negative
+                demand is treated as zero.</p>
         </header>
+        <h3> Newsvendor Computation:</h3>
         <div class="inventory-inputs">
-            <label>Demand mean <small>Units per period, \(\mu\)</small>
+            <label><span class="inventory-field-caption">Demand distribution</span>
+                <select name="distribution">
+                    <option value="uniform">Discrete uniform</option>
+                    <option value="poisson">Poisson</option>
+                    <option value="normal" selected>Normal</option>
+                </select>
+            </label>
+            <label data-distribution="uniform" hidden><span class="inventory-field-caption">Minimum demand <small>Whole units, \(a\)</small></span>
+                <input name="lower" type="number" min="0" max="9007199254740990" step="1" value="70" required disabled>
+            </label>
+            <label data-distribution="uniform" hidden><span class="inventory-field-caption">Maximum demand <small>Whole units, \(b\)</small></span>
+                <input name="upper" type="number" min="0" max="9007199254740990" step="1" value="130" required disabled>
+            </label>
+            <label data-distribution="poisson" hidden><span class="inventory-field-caption">Poisson rate <small>Mean units per period, \(\lambda\) (up to 1,000,000)</small></span>
+                <input name="rate" type="number" min="0" max="1000000" step="any" value="100" required disabled>
+            </label>
+            <label data-distribution="normal"><span class="inventory-field-caption">Demand mean <small>Units per period, \(\mu\)</small></span>
+                <input name="mean" type="number" min="0" step="any" value="100" required>
+            </label>
+            <label data-distribution="normal"><span class="inventory-field-caption">Demand standard deviation <small>Units per period, \(\sigma\)</small></span>
+                <input name="deviation" type="number" min="0" step="any" value="20" required>
+            </label>
+            <label><span class="inventory-field-caption">Overage cost <small>Cost per leftover unit, \(c_o\)</small></span>
+                <input name="overage" type="number" min="0" step="any" value="4" required>
+            </label>
+            <label><span class="inventory-field-caption">Underage cost <small>Cost per unmet unit, \(c_u\)</small></span>
+                <input name="underage" type="number" min="0" step="any" value="12" required>
+            </label>
+        </div>
+        <div data-calculator></div>
+    </section>
+    <section class="inventory-card" id="safety-stock" aria-labelledby="safety-stock-title">
+        <header>
+            <h2 id="safety-stock-title">Safety Stock and Reorder Point</h2>
+            <p>Safety stock is extra inventory that covers unexpectedly high demand while you wait
+                for replenishment. Place a new order when the inventory position reaches the reorder
+                point. EOQ helps decide how much to order, while the reorder point determines when to order.</p>
+            <p>This calculator assumes a fixed lead time, independent demand across periods, and a
+                normal approximation for demand during lead time. The cycle service level \(p\) is
+                the target probability of avoiding a stockout during lead time.</p>
+            <p>The formula of safety stock \(\mathrm{SS}\) is: </p>
+            <p>\[\mathrm{SS}=\Phi^{-1}(p)\,\sigma\sqrt{L}\].</p>
+            <p>The formula of reorder point \(\mathrm{r}\) is: </p>
+            <p>\[\mathrm{r}=\mu L+\mathrm{SS}\].</p>
+        </header>
+        <p> The following diagram is illustrative about the safety stock and reorder point.</p>
+        <figure class="inventory-safety-figure">
+            <svg viewBox="0 0 620 316" role="img" aria-labelledby="safety-diagram-title safety-diagram-desc">
+                <title id="safety-diagram-title">Inventory during the replenishment lead time</title>
+                <desc id="safety-diagram-desc">The stock level reaches the reorder point at order placement.
+                    During lead time, demand uses more than the expected amount and draws on safety stock
+                    before replenishment arrives.</desc>
+                <defs>
+                    <marker id="safety-arrow" viewBox="0 0 8 8" refX="7" refY="4"
+                            markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+                        <path d="M0 0 8 4 0 8Z" fill="currentColor"/>
+                    </marker>
+                </defs>
+                <rect class="safety-buffer" x="80" y="220" width="388" height="56"/>
+                <path class="safety-axis" d="M80 276H598" marker-end="url(#safety-arrow)"/>
+                <path class="safety-axis" d="M80 276V34" marker-end="url(#safety-arrow)"/>
+                <path class="safety-reorder" d="M80 106H592"/>
+                <path class="safety-guide" d="M80 220H468 M240 106V276 M468 84V276"/>
+
+                <path class="safety-measure" d="M240 66H468" marker-start="url(#safety-arrow)" marker-end="url(#safety-arrow)"/>
+                <path class="safety-measure" d="M195 109V217" marker-start="url(#safety-arrow)" marker-end="url(#safety-arrow)"/>
+                <path class="safety-measure" d="M195 223V273" marker-start="url(#safety-arrow)" marker-end="url(#safety-arrow)"/>
+
+                <path class="safety-history" d="M94 49H126V61H157V75H188V89H218V106H240
+                    H260V126H283V139H303V160H327V179H355V190H374V207H399V222
+                    H428V237H468V102H498V116H522V131H555V147H583"/>
+                <circle class="safety-event" cx="240" cy="106" r="5"/>
+                <circle class="safety-event" cx="468" cy="237" r="5"/>
+
+                <text x="80" y="22">Inventory I(t)</text>
+                <text class="safety-reorder-text" x="70" y="111" text-anchor="end">r</text>
+                <text x="354" y="50" text-anchor="middle">Lead time L</text>
+                <text x="182" y="150" text-anchor="end"><tspan x="182">Expected</tspan>
+                    <tspan x="182" dy="1.2em">demand μL</tspan></text>
+                <text x="182" y="240" text-anchor="end"><tspan x="182">Safety</tspan>
+                    <tspan x="182" dy="1.2em">stock SS</tspan></text>
+                <text x="240" y="300" text-anchor="middle">Order placed</text>
+                <text x="468" y="300" text-anchor="middle">Order arrives</text>
+                <text x="594" y="300" text-anchor="end">Time</text>
+            </svg>
+            <figcaption>
+                At the reorder point \(r=\mu L+\mathrm{SS}\), a new order is placed.
+                In this example, demand during lead time exceeds \(\mu L\), so part of the safety
+                stock is used before the order arrives.
+            </figcaption>
+        </figure>
+        <h3> Safety Stock and Reorder Point Computation:</h3>
+        <div class="inventory-inputs">
+            <label>Mean demand <small>Units per period, \(\mu\)</small>
                 <input name="mean" type="number" min="0" step="any" value="100" required>
             </label>
             <label>Demand standard deviation <small>Units per period, \(\sigma\)</small>
                 <input name="deviation" type="number" min="0" step="any" value="20" required>
             </label>
-            <label>Overage cost <small>Cost per leftover unit, \(c_o\)</small>
-                <input name="overage" type="number" min="0" step="any" value="4" required>
+            <label>Lead time <small>In the same periods, \(L\)</small>
+                <input name="leadTime" type="number" min="0" step="any" value="4" required>
             </label>
-            <label>Underage cost <small>Cost per unmet unit, \(c_u\)</small>
-                <input name="underage" type="number" min="0" step="any" value="12" required>
+            <label>Cycle service level <small>50% to below 100%, \(p\)</small>
+                <input name="serviceLevel" type="number" min="50" max="100" step="any" value="95" required>
             </label>
         </div>
-        <div data-calculator></div>
+        <p class="inventory-error" role="alert" hidden></p>
+        <dl class="inventory-results" aria-live="polite">
+            <div><dt>Expected demand during lead time</dt><dd data-lead-demand></dd></div>
+            <div><dt>Safety stock</dt><dd data-safety-stock></dd></div>
+            <div><dt>Reorder point</dt><dd data-reorder-point></dd></div>
+        </dl>
     </section>
 </div>
 
@@ -78,7 +195,8 @@ permalink: /inventory-theory/
             <ul class="inventory-legend" aria-label="Chart legend"></ul>
             <svg viewBox="0 0 720 345" role="img" aria-label="Total cost and cost components by order quantity"></svg>
             <div class="inventory-control">
-                <label>Order quantity <output></output><input type="range" step="any"></label>
+                <label>Order quantity \(Q\) <output></output></label>
+                <input type="range" step="any">
                 <button type="button">Jump to optimum</button>
             </div>
         </div>

@@ -1,7 +1,7 @@
 .inventory-page {
     --inventory-total: #2563b8;
     --inventory-first: #007d76;
-    --inventory-second: #aa531e;
+    --inventory-second: #fa0258;
     --inventory-optimum: #774bb5;
     margin: 1.5rem auto 2.5rem;
     max-width: 58rem;
@@ -38,12 +38,23 @@
 
 .inventory-card h2 { margin-top: 0; }
 
+.inventory-card h3 {
+    margin: 1.3rem 0 .65rem;
+    padding-inline-start: .65rem;
+    border-inline-start: 3px solid var(--inventory-total);
+    color: var(--text-color);
+    font-size: 1.05rem;
+    font-weight: 650;
+    line-height: 1.4;
+}
+
 .inventory-inputs {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
     gap: .8rem;
     margin: 1.2rem 0;
 }
+
 
 .inventory-inputs label {
     display: flex;
@@ -57,7 +68,22 @@
     margin-bottom: .35rem;
 }
 
-.inventory-inputs input {
+.inventory-inputs label[hidden] { display: none; }
+
+.inventory-field-caption {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-block-end: .35rem;
+}
+
+.inventory-field-caption small { margin-bottom: 0; }
+
+#newsvendor .inventory-inputs :is(input, select) { block-size: 2.75rem; }
+
+.inventory-inputs input,
+.inventory-inputs select {
     box-sizing: border-box;
     width: 100%;
     margin-top: auto;
@@ -80,6 +106,27 @@
     gap: .75rem;
     margin: 0 0 1rem;
 }
+
+.inventory-results[hidden] { display: none; }
+
+.inventory-safety-figure {
+    margin: 1rem 0 0;
+    border: 1px solid var(--border-color);
+    border-radius: .65rem;
+    background: var(--bg-color);
+    overflow: hidden;
+}
+
+.inventory-safety-figure svg { display: block; width: 100%; height: auto; }
+.inventory-safety-figure text { fill: currentColor; font: 14px system-ui, sans-serif; }
+.inventory-safety-figure .safety-reorder-text { fill: var(--inventory-second); font-weight: 700; }
+.safety-axis, .safety-measure { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.safety-reorder { fill: none; stroke: var(--inventory-second); stroke-width: 2; stroke-dasharray: 8 5; }
+.safety-guide { fill: none; stroke: currentColor; stroke-dasharray: 4 5; opacity: .32; }
+.safety-history { fill: none; stroke: var(--inventory-total); stroke-width: 3; stroke-linejoin: round; }
+.safety-buffer { fill: var(--inventory-first); fill-opacity: .13; }
+.safety-event { fill: var(--inventory-total); stroke: var(--bg-color); stroke-width: 2; }
+.inventory-safety-figure figcaption { padding: .7rem .9rem; border-top: 1px solid var(--border-color); }
 
 .inventory-results div {
     padding: .7rem .9rem;
@@ -149,19 +196,20 @@
 .inventory-marker { fill: var(--bg-color); stroke: var(--inventory-total); stroke-width: 3; }
 
 .inventory-control {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    flex-wrap: wrap;
     gap: .55rem 1rem;
     padding: .7rem .9rem;
     border-top: 1px solid var(--border-color);
 }
 
-.inventory-control label { flex: 1 1 13rem; min-width: 0; }
+.inventory-control label { grid-column: 1 / -1; }
 .inventory-control output { margin-inline-start: .45rem; font-weight: 650; }
-.inventory-control input { display: block; width: 100%; margin: .35rem 0 .15rem; accent-color: var(--inventory-total); }
-.inventory-control button { padding: .35rem .7rem; margin: 0; }
+.inventory-control input { display: block; width: 100%; margin: 0; accent-color: var(--inventory-total); }
+.inventory-control button { padding: .35rem .7rem; margin: 1rem; }
 
 @media (max-width: 480px) {
-    .inventory-chart svg text { font-size: 18px; }
+    .inventory-chart svg text,
+    .inventory-safety-figure text { font-size: 18px; }
 }

@@ -1,0 +1,54 @@
+---
+layout: default
+title: Prediction
+permalink: /prediction/
+---
+
+<link rel="stylesheet" href="{{ '/assets/prediction.css' | relative_url }}">
+<div class="prediction-page">
+    <header>
+        <h1>Prediction</h1>
+        <h2>Simple Exponential Smoothing</h2>
+        <p>Use this method for data without a clear trend or seasonal pattern. The first observation
+            sets the initial level. At each step, a larger \(\alpha\) gives the newest observation
+            more weight. A smaller \(\alpha\) produces a smoother response.</p>
+        <p>\[\ell_1=y_1,\qquad \ell_t=\alpha y_t+(1-\alpha)\ell_{t-1},\qquad
+            \hat y_{t+h\mid t}=\ell_t\quad(h\ge1).\]</p>
+        <p>The fitted value at each observed period uses only earlier observations. Forecasts beyond
+            the last observation stay at the final estimated level.</p>
+    </header>
+
+    <section class="prediction-workbench" aria-labelledby="prediction-calculator">
+        <h2 id="prediction-calculator">Forecast Calculator</h2>
+        <label for="prediction-values">Observations in time order</label>
+        <p class="prediction-help" id="prediction-input-help">Enter 2 to 500 numbers separated by commas, spaces, or line breaks.</p>
+        <textarea id="prediction-values" rows="3" aria-describedby="prediction-input-help" spellcheck="false">42, 45, 41, 48, 46, 50, 47, 52, 49, 53, 51, 55</textarea>
+        <div class="prediction-controls">
+            <div>
+                <label for="prediction-alpha">Smoothing coefficient \(\alpha\)</label>
+                <output id="prediction-alpha-value" for="prediction-alpha"></output>
+                <input id="prediction-alpha" type="range" min="0" max="1" step="0.01" value="0.30">
+            </div>
+            <div>
+                <label for="prediction-horizon">Forecast periods</label>
+                <input id="prediction-horizon" type="number" min="1" max="24" step="1" value="4" required>
+            </div>
+        </div>
+        <p id="prediction-error" role="alert" hidden></p>
+        <div id="prediction-results">
+            <dl class="prediction-results" aria-live="polite">
+                <div><dt>Next-period forecast</dt><dd id="prediction-next"></dd></div>
+                <div><dt>Mean absolute error (one-step fit)</dt><dd id="prediction-mae"></dd></div>
+            </dl>
+            <figure class="prediction-figure">
+                <ul class="prediction-legend" aria-label="Chart legend">
+                    <li class="prediction-actual">Observed</li>
+                    <li class="prediction-fitted">One-step fit</li>
+                    <li class="prediction-future">Forecast</li>
+                </ul>
+                <svg id="prediction-chart" viewBox="0 0 720 340" role="img" aria-label="Observed values, one-step fitted values, and future forecast by period"></svg>
+            </figure>
+        </div>
+    </section>
+</div>
+<script type="module" src="{{ '/assets/prediction.js' | relative_url }}"></script>

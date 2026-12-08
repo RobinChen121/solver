@@ -34,8 +34,11 @@ Milestones for this online solver:
 - 2026/04/24: provide some linear programming examples for users to select and define the CSS for Modal and Alert.
 - 2026/04/25: revise the memory leakage issue when using WASM from C++.
 - 2026/07/30: add a sidebar for switching between different solvers/modelling approaches in the future.
-- 2026/12/04: add an AI-powered optimization modeling feature backed by Cloudflare Workers and the DeepSeek API (It seems to perform better than the Gemini Flash). It formulates and solves linear programming (LP), mixed-integer programming (MIP), and general optimization problems using the open-source HiGHS solver, a standard textbook simplex method, and an entry-level industrial solver.---
-- 2026/12/05: Improve the 2D picture drawing with self-defined codes without using Desmos. The new drawing method is more flexible and can be used for other types of optimization problems in the future.
+- 2026/12/04: add an AI-powered optimization modeling feature backed by Cloudflare Workers and the DeepSeek API (It seems to perform better than the Gemini Flash). It formulates and solves linear programming (LP), mixed-integer programming (MIP), and general optimization problems using the open-source HiGHS solver, a standard textbook simplex method, and an entry-level industrial solver.
+- 2026/12/05: improve the 2D picture drawing with self-defined codes without using Desmos. The new drawing method is more flexible and can be used for other types of optimization problems in the future.
+- 2026/12/08: add safety stock section and revise the sections of the EOQ and Newsvendor.
+
+---
 
 # Textbook solver
 
