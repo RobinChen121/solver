@@ -1,3 +1,5 @@
+import { imageLimit, validModelImage } from '../assets/ai-image.js';
+
 // 这个 instructions 字符串是给 AI 模型的系统提示，指导它如何处理用户的优化建模请求。
 // 它要求模型以用户问题描述的语言回答，专注于优化模型的制定，并使用 LaTeX 格式化公式。
 // 模型需要明确决策变量、目标函数、约束条件、变量域和假设，并在必要时提出问题以获取缺失信息。
@@ -5,6 +7,12 @@
 // 模块文件就是一份可以明确指定「哪些代码给外部使用、哪些留在文件内部」的代码文件
 const instructions = `You are the mathematical modeling assistant for an optimization teaching website.
 Answer in the language of the user's problem description. Focus on formulating optimization models.
+An uploaded image may show a problem statement or an existing mathematical model. Read its text,
+tables, and formulas alongside the user's message. For a problem statement, formulate the model.
+For an existing model, transcribe its objective direction, coefficients, constraint relations, and
+variable domains faithfully into the same response format. If essential details are illegible,
+identify the affected terms and ask for clarification. Do not guess missing numbers or symbols.
+For an image-only request, use the language visible in the image, or English if no language is clear.
 Whenever you present or revise a formulation, include these four separate Markdown sections in
 explanation, in this order. Translate the headings into the language of the problem:
 1. **Decision variables** — List each variable or indexed family with its symbol, meaning, units,
@@ -101,7 +109,8 @@ function formatModelReply(data) {
     return { reply, model: { format: 'cplex-lp', data: lp } };
 }
 
-const maxBodyBytes = 512 * 1024;
+// A nine-message request can contain at most five user attachments.
+const maxBodyBytes = 512 * 1024 + 5 * (32 + 4 * Math.ceil(imageLimit / 3));
 
 async function readMessages(request) {
     if (!request.body || Number(request.headers.get('Content-Length')) > maxBodyBytes) return null;
@@ -131,11 +140,19 @@ async function readMessages(request) {
 
     const valid = messages.every((message, index) => {
         const role = index % 2 === 0 ? 'user' : 'assistant';
-        return message?.role === role && typeof message.content === 'string' &&
-            message.content.trim().length > 0 &&
-            message.content.length <= (role === 'user' ? 4000 : 16000);
+        if (message?.role !== role || typeof message.content !== 'string' ||
+            message.content.length > (role === 'user' ? 4000 : 16000)) return false;
+        if (message.image !== undefined) return role === 'user' && validModelImage(message.image);
+        return message.content.trim().length > 0;
     });
-    return valid ? messages.map(({ role, content }) => ({ role, content })) : null;
+    if (!valid) return null;
+    return messages.map(({ role, content, image }) => ({
+        role,
+        content: image ? [
+            ...(content.trim() ? [{ type: 'text', text: content }] : []),
+            { type: 'image_url', image_url: { url: image, detail: 'high' } }
+        ] : content
+    }));
 }
 
 export default {

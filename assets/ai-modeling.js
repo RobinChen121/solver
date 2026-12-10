@@ -2,12 +2,17 @@ import { solvers } from './ai-solvers.js';
 import { findLastModelDisplay, fullModelToLp } from './full-model-lp.js';
 import { parseSimplexLp } from './simplex-lp.js';
 import { renderInteractiveLpGraph } from './interactive-lp-graph.js';
+import { imageLimit, imageTypes, validModelImage } from './ai-image.js';
 
 const modeling = document.querySelector('.ai-modeling');
 const chat = modeling.querySelector('.ai-chat');
 const welcome = chat.firstElementChild;
 const form = modeling.querySelector('.ai-composer');
 const input = form.querySelector('textarea');
+const imageInput = form.querySelector('input[type="file"]');
+const pastedImageStatus = form.querySelector('.ai-pasted-image');
+const pastedPreview = form.querySelector('.ai-pasted-preview');
+const removeImage = form.querySelector('.ai-remove-image');
 const send = form.querySelector('.ai-send');
 const clear = form.querySelector('.ai-clear');
 const status = form.querySelector('.ai-status');
@@ -83,7 +88,7 @@ if (markdown) {
         '<span>' + markdown.utils.escapeHtml(tokens[index].content) + '</span>';
 }
 
-function addMessage(role, content) {
+function addMessage(role, content, image) {
     const message = document.createElement('div');
     message.className = 'ai-message';
     if (role === 'user') message.classList.add('ai-message-user');
@@ -95,6 +100,13 @@ function addMessage(role, content) {
         body.innerHTML = markdown.render(content);
     } else {
         body.textContent = content;
+    }
+    if (image) {
+        const preview = document.createElement('img');
+        preview.className = 'ai-message-image';
+        preview.src = image;
+        preview.alt = 'Uploaded problem or mathematical model';
+        body.append(preview);
     }
     message.append(label, body);
     chat.append(message);
@@ -251,34 +263,102 @@ function addSolverActions(message, model) {
     message.append(actions);
 }
 
+let pastedImage;
+const imageError = 'Choose a valid PNG, JPEG, or WebP image up to 2 MB.';
+
+function setPastedImage(file) {
+    if (pastedPreview.hasAttribute('src')) URL.revokeObjectURL(pastedPreview.src);
+    pastedImage = file;
+    pastedPreview.hidden = !file;
+    if (file) pastedPreview.src = URL.createObjectURL(file);
+    else pastedPreview.removeAttribute('src');
+    pastedImageStatus.textContent = file ? 'Image attached from clipboard.' : '';
+}
+
+function clearImage() {
+    setPastedImage();
+    imageInput.value = '';
+    removeImage.hidden = true;
+}
+
+imageInput.addEventListener('change', () => {
+    setPastedImage();
+    removeImage.hidden = !imageInput.files.length;
+    status.textContent = '';
+});
+input.addEventListener('paste', event => {
+    if (send.disabled || !event.clipboardData) return;
+    const clipboard = event.clipboardData;
+    const imageItem = Array.from(clipboard.items).find(item => item.kind === 'file' && item.type.startsWith('image/'));
+    const file = imageItem?.getAsFile() ?? Array.from(clipboard.files).find(item => item.type.startsWith('image/'));
+    if (!file) return;
+    event.preventDefault();
+    if (!imageTypes.includes(file.type) || file.size > imageLimit) {
+        status.textContent = imageError;
+        return;
+    }
+    imageInput.value = '';
+    setPastedImage(file);
+    removeImage.hidden = false;
+    status.textContent = '';
+});
+removeImage.addEventListener('click', () => {
+    clearImage();
+    status.textContent = '';
+    imageInput.focus();
+});
+
 clear.addEventListener('click', () => {
     history = [];
     window.MathJax?.typesetClear?.([chat]);
     chat.replaceChildren(welcome);
     status.textContent = '';
     input.value = '';
+    clearImage();
     input.focus();
 });
 
 form.addEventListener('submit', async event => {
     event.preventDefault();
     const content = input.value.trim();
-    if (send.disabled || !content) return;
+    const file = pastedImage ?? imageInput.files[0];
+    if (send.disabled) return;
+    if (!content && !file) {
+        status.textContent = 'Enter a description or choose an image.';
+        return;
+    }
     if (!endpoint) {
         status.textContent = 'The AI modeling endpoint has not been configured.';
         return;
     }
 
-    const messages = [...history.slice(-8), { role: 'user', content }];
-    const pending = addMessage('user', content);
-    input.value = '';
+    if (file && (!imageTypes.includes(file.type) || file.size > imageLimit)) {
+        status.textContent = imageError;
+        return;
+    }
+
     input.readOnly = true;
-    send.disabled = true;
-    clear.disabled = true;
+    send.disabled = clear.disabled = imageInput.disabled = removeImage.disabled = true;
     status.textContent = 'Generating model…';
 
     const unavailable = 'The modeling service is unavailable. Please try again later.';
+    let pending;
     try {
+        const message = { role: 'user', content };
+        if (file) {
+            message.image = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reader.onabort = reject;
+                reader.readAsDataURL(file);
+            }).catch(() => '');
+            if (!validModelImage(message.image)) {
+                status.textContent = imageError;
+                return;
+            }
+        }
+        const messages = [...history.slice(-8), message];
+        pending = addMessage('user', content, message.image);
         const response = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -289,11 +369,12 @@ form.addEventListener('submit', async event => {
         if (!response.ok || typeof result?.reply !== 'string') {
             status.textContent = result?.error || unavailable;
             pending.remove();
-            input.value = content;
             return;
         }
 
         history = [...messages, { role: 'assistant', content: result.reply }];
+        input.value = '';
+        clearImage();
         const reply = addMessage('assistant', result.reply);
         status.textContent = '';
         const convertedLp = fullModelToLp(result.reply);
@@ -315,12 +396,10 @@ form.addEventListener('submit', async event => {
             chat.scrollTop = chat.scrollHeight;
         }
     } catch {
-        pending.remove();
-        input.value = content;
+        pending?.remove();
         status.textContent = unavailable;
     } finally {
         input.readOnly = false;
-        send.disabled = false;
-        clear.disabled = false;
+        send.disabled = clear.disabled = imageInput.disabled = removeImage.disabled = false;
     }
 });
