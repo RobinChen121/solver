@@ -277,13 +277,13 @@ function setPastedImage(file) {
 
 function clearImage() {
     setPastedImage();
-    imageInput.value = '';
-    removeImage.hidden = true;
+    if (imageInput) imageInput.value = '';
+    if (removeImage) removeImage.hidden = true;
 }
 
-imageInput.addEventListener('change', () => {
+imageInput?.addEventListener('change', () => {
     setPastedImage();
-    removeImage.hidden = !imageInput.files.length;
+    if (removeImage) removeImage.hidden = !imageInput.files.length;
     status.textContent = '';
 });
 input.addEventListener('paste', event => {
@@ -297,15 +297,15 @@ input.addEventListener('paste', event => {
         status.textContent = imageError;
         return;
     }
-    imageInput.value = '';
+    if (imageInput) imageInput.value = '';
     setPastedImage(file);
-    removeImage.hidden = false;
+    if (removeImage) removeImage.hidden = false;
     status.textContent = '';
 });
-removeImage.addEventListener('click', () => {
+removeImage?.addEventListener('click', () => {
     clearImage();
     status.textContent = '';
-    imageInput.focus();
+    (imageInput ?? input).focus();
 });
 
 clear.addEventListener('click', () => {
@@ -321,7 +321,7 @@ clear.addEventListener('click', () => {
 form.addEventListener('submit', async event => {
     event.preventDefault();
     const content = input.value.trim();
-    const file = pastedImage ?? imageInput.files[0];
+    const file = pastedImage ?? imageInput?.files[0];
     if (send.disabled) return;
     if (!content && !file) {
         status.textContent = 'Enter a description or choose an image.';
@@ -338,7 +338,8 @@ form.addEventListener('submit', async event => {
     }
 
     input.readOnly = true;
-    send.disabled = clear.disabled = imageInput.disabled = removeImage.disabled = true;
+    const controls = [send, clear, imageInput, removeImage].filter(Boolean);
+    controls.forEach(control => { control.disabled = true; });
     status.textContent = 'Generating model…';
 
     const unavailable = 'The modeling service is unavailable. Please try again later.';
@@ -403,6 +404,6 @@ form.addEventListener('submit', async event => {
         status.textContent = unavailable;
     } finally {
         input.readOnly = false;
-        send.disabled = clear.disabled = imageInput.disabled = removeImage.disabled = false;
+        controls.forEach(control => { control.disabled = false; });
     }
 });

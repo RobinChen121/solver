@@ -6,7 +6,10 @@ import { imageLimit, validModelImage } from '../assets/ai-image.js';
 //  .mjs 是 JavaScript 模块文件的扩展名
 // 模块文件就是一份可以明确指定「哪些代码给外部使用、哪些留在文件内部」的代码文件
 const instructions = `You are the mathematical modeling assistant for an optimization teaching website.
-Answer in the language of the user's problem description. Focus on formulating optimization models.
+Use the language explicitly requested by the user, otherwise use the language of the problem.
+A request to switch languages is a follow-up about the previous answer. Restate the previous
+formulation in the requested language, preserving coefficients, constraints, domains, and LP data.
+Use the same four-field JSON format for language-only follow-ups. Focus on formulating optimization models.
 An uploaded image may show a problem statement or an existing mathematical model. Read its text,
 tables, and formulas alongside the user's message. For a problem statement, formulate the model.
 For an existing model, transcribe its objective direction, coefficients, constraint relations, and
@@ -14,7 +17,7 @@ variable domains faithfully into the same response format. If essential details 
 identify the affected terms and ask for clarification. Do not guess missing numbers or symbols.
 For an image-only request, use the language visible in the image, or English if no language is clear.
 Whenever you present or revise a formulation, include these four separate Markdown sections in
-explanation, in this order. Translate the headings into the language of the problem:
+explanation, in this order. Use the response language for the headings:
 1. **Decision variables** — List each variable or indexed family with its symbol, meaning, units,
    and applicable index set.
 2. **Objective function** — State what is maximized or minimized and give the explicit formula.
@@ -213,51 +216,60 @@ export default {
         }
 
         try {
-            const upstream = await fetch('https://api.deepseek.com/chat/completions', {
-                method: 'POST',
-                headers: {
-                    Authorization: 'Bearer ' + env.DEEPSEEK_API_KEY,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    model: 'deepseek-flash',
-                    messages: [{
-                        role: 'system',
-                        content: instructions + '\n\n' + solverInstructions + '\n\nExample JSON:\n' + JSON.stringify(example)
-                    }, ...messages],
-                    max_tokens: 4500,
-                    thinking: { type: 'disabled' },
-                    response_format: { type: 'json_object' }
-                }),
-                signal: AbortSignal.timeout(90000)
-            });
-            if (upstream.status === 429) {
-                return error(429, 'The AI service has reached a rate limit. Please try again later.');
-            }
-            if (!upstream.ok) {
-                console.error('DeepSeek API status:', upstream.status);
-                return error(502, 'The AI provider is unavailable. Please try again later.');
-            }
+            const signal = AbortSignal.timeout(90000);
+            const systemPrompt = instructions + '\n\n' + solverInstructions + '\n\nExample JSON:\n' + JSON.stringify(example);
+            let formatReminder = '';
+            for (let attempt = 0; attempt < 2; attempt++) {
+                const upstream = await fetch('https://api.deepseek.com/chat/completions', {
+                    method: 'POST',
+                    headers: {
+                        Authorization: 'Bearer ' + env.DEEPSEEK_API_KEY,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        model: 'deepseek-flash',
+                        messages: [{
+                            role: 'system',
+                            content: systemPrompt + formatReminder
+                        }, ...messages],
+                        max_tokens: 4500,
+                        thinking: { type: 'disabled' },
+                        response_format: { type: 'json_object' }
+                    }),
+                    signal
+                });
+                if (upstream.status === 429) {
+                    return error(429, 'The AI service has reached a rate limit. Please try again later.');
+                }
+                if (!upstream.ok) {
+                    console.error('DeepSeek API status:', upstream.status);
+                    return error(502, 'The AI provider is unavailable. Please try again later.');
+                }
 
-            const result = await upstream.json();
-            const choice = result?.choices?.[0];
-            const content = choice?.message?.content;
-            const reply = typeof content === 'string' ? content.trim() : '';
-            if (result?.error || choice?.finish_reason !== 'stop' || !reply || reply.length > maxAssistantContext) {
-                return error(502, 'The AI returned an incomplete response. Try asking for a shorter model.');
+                const result = await upstream.json();
+                const choice = result?.choices?.[0];
+                const content = choice?.message?.content;
+                const reply = typeof content === 'string' ? content.trim() : '';
+                if (result?.error || choice?.finish_reason !== 'stop' || reply.length > maxAssistantContext) {
+                    return error(502, 'The AI returned an incomplete response. Try asking for a shorter model.');
+                }
+                let data = null;
+                try {
+                    data = readModelJson(reply);
+                } catch { /* Malformed JSON can be regenerated once. */ }
+                const modelReply = data && formatModelReply(data);
+                if (data && !modelReply) {
+                    return error(502, 'The AI returned an invalid or oversized response. Try asking for a shorter model.');
+                }
+                if (!data) {
+                    formatReminder = '\n\nReturn exactly one JSON object with all four required string fields. ' +
+                        'Use JSON-escaped LaTeX backslashes and no text outside the object.';
+                    continue;
+                }
+                const context = serializeModel(data);
+                return Response.json(context.length <= maxAssistantContext ? { ...modelReply, context } : modelReply, { headers });
             }
-            let data;
-            try {
-                data = readModelJson(reply);
-            } catch {
-                return error(502, 'The AI returned an invalid response. Please try again.');
-            }
-            const modelReply = data && formatModelReply(data);
-            if (!modelReply) {
-                return error(502, 'The AI returned an invalid or oversized response. Try asking for a shorter model.');
-            }
-            const context = serializeModel(data);
-            return Response.json(context.length <= maxAssistantContext ? { ...modelReply, context } : modelReply, { headers });
+            return error(502, 'The AI returned an invalid response. Please try again.');
         } catch (cause) {
             if (cause?.name === 'TimeoutError' || cause?.name === 'AbortError') {
                 return error(504, 'The AI provider timed out. Please try again.');

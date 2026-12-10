@@ -20,17 +20,15 @@ permalink: /
         <p class="ai-message">What are you trying to maximize or minimize? Include any known limits, quantities, and units.</p>
     </div>
     <form class="ai-composer">
-        <label for="ai-problem">Describe your problem, ask a follow-up, paste or upload an image</label>
+        <label for="ai-problem">Describe your problem, ask a follow-up, or paste an image.</label>
+        <p id="ai-image-hint">The image can be in the format PNG, JPEG, or WebP up to 2 MB.</p>
         <textarea id="ai-problem" rows="4" maxlength="4000" aria-describedby="ai-image-hint"
             placeholder="A factory makes two products. Product A earns $30 and uses 2 labor hours…"></textarea>
         <img class="ai-pasted-preview" alt="Preview of pasted image" hidden>
-        <label for="ai-image">Problem or model image (optional)</label>
         <div class="ai-attachment">
-            <input id="ai-image" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="ai-image-hint">
             <span class="ai-pasted-image" role="status"></span>
             <button type="button" class="ai-remove-image" hidden>Remove image</button>
         </div>
-        <p id="ai-image-hint">Paste an image into the message box or choose a file. PNG, JPEG, or WebP up to 2 MB.</p>
         <div class="ai-actions">
             <button type="button" class="ai-clear">New conversation</button>
             <button type="submit" class="ai-send">Send</button>
