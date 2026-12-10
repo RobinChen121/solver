@@ -94,9 +94,19 @@ const example = {
     cplexLp: 'Maximize\n profit: 5 x\nSubject To\n capacity: x <= 10\nBounds\n x >= 0\nEnd'
 };
 const responseFields = Object.keys(example);
+const maxAssistantContext = 70000;
+
+function readModelJson(text) {
+    const fenced = /^```(?:json)?\s*\r?\n([\s\S]+?)\r?\n```$/i.exec(text);
+    const data = JSON.parse(fenced ? fenced[1] : text);
+    return data && responseFields.every(key => typeof data[key] === 'string') ? data : null;
+}
+
+function serializeModel(data) {
+    return JSON.stringify(Object.fromEntries(responseFields.map(key => [key, data[key]])));
+}
 
 function formatModelReply(data) {
-    if (!data || !responseFields.every(key => typeof data[key] === 'string')) return null;
     const latex = data.modelLatex.trim();
     const title = data.modelTitle.trim().replace(/\s+/g, ' ').slice(0, 100) || 'Full model:';
     const display = latex ? '**' + title + '**\n\n\\[\n' + latex + '\n\\]' : '';
@@ -110,7 +120,7 @@ function formatModelReply(data) {
 }
 
 // A nine-message request can contain at most five user attachments.
-const maxBodyBytes = 512 * 1024 + 5 * (32 + 4 * Math.ceil(imageLimit / 3));
+const maxBodyBytes = 2 * 1024 * 1024 + 5 * (32 + 4 * Math.ceil(imageLimit / 3));
 
 async function readMessages(request) {
     if (!request.body || Number(request.headers.get('Content-Length')) > maxBodyBytes) return null;
@@ -141,18 +151,28 @@ async function readMessages(request) {
     const valid = messages.every((message, index) => {
         const role = index % 2 === 0 ? 'user' : 'assistant';
         if (message?.role !== role || typeof message.content !== 'string' ||
-            message.content.length > (role === 'user' ? 4000 : 16000)) return false;
+            message.content.length > (role === 'user' ? 4000 : maxAssistantContext)) return false;
         if (message.image !== undefined) return role === 'user' && validModelImage(message.image);
         return message.content.trim().length > 0;
     });
     if (!valid) return null;
     return messages.map(({ role, content, image }) => ({
         role,
-        content: image ? [
+        content: role === 'assistant' ? assistantContext(content) : image ? [
             ...(content.trim() ? [{ type: 'text', text: content }] : []),
             { type: 'image_url', image_url: { url: image, detail: 'high' } }
         ] : content
     }));
+}
+
+function assistantContext(content) {
+    try {
+        const data = readModelJson(content.trim());
+        if (data) return serializeModel(data);
+    } catch {
+        // Cached clients can still send the human-readable Markdown reply.
+    }
+    return JSON.stringify({ explanation: content, modelTitle: '', modelLatex: '', cplexLp: '' });
 }
 
 export default {
@@ -223,19 +243,21 @@ export default {
             const choice = result?.choices?.[0];
             const content = choice?.message?.content;
             const reply = typeof content === 'string' ? content.trim() : '';
-            if (result?.error || choice?.finish_reason !== 'stop' || !reply || reply.length > 70000) {
+            if (result?.error || choice?.finish_reason !== 'stop' || !reply || reply.length > maxAssistantContext) {
                 return error(502, 'The AI returned an incomplete response. Try asking for a shorter model.');
             }
-            let modelReply;
+            let data;
             try {
-                modelReply = formatModelReply(JSON.parse(reply));
+                data = readModelJson(reply);
             } catch {
                 return error(502, 'The AI returned an invalid response. Please try again.');
             }
+            const modelReply = data && formatModelReply(data);
             if (!modelReply) {
                 return error(502, 'The AI returned an invalid or oversized response. Try asking for a shorter model.');
             }
-            return Response.json(modelReply, { headers });
+            const context = serializeModel(data);
+            return Response.json(context.length <= maxAssistantContext ? { ...modelReply, context } : modelReply, { headers });
         } catch (cause) {
             if (cause?.name === 'TimeoutError' || cause?.name === 'AbortError') {
                 return error(504, 'The AI provider timed out. Please try again.');

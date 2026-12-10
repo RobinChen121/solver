@@ -372,7 +372,10 @@ form.addEventListener('submit', async event => {
             return;
         }
 
-        history = [...messages, { role: 'assistant', content: result.reply }];
+        history = [...messages, {
+            role: 'assistant',
+            content: typeof result.context === 'string' ? result.context : result.reply
+        }];
         input.value = '';
         clearImage();
         const reply = addMessage('assistant', result.reply);
